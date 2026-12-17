@@ -48,3 +48,13 @@ Open older HTML or JSON projects with Open a saved survey. In Swaths mode, click
 - Turn off track inclusion in the KML/DXF or report controls to emphasize interpretations. GeoJSON offers separate tracks and lines.
 - Features accepts signed decimal degrees or packed DD.MMSS and optional reversed values. Confirm format and coordinate frame with control before use.
 - Auto aerial uses [Indiana orthoimagery](https://di-ingov.img.arcgis.com/arcgis/rest/services/DynamicWebMercator/Indiana_Current_Imagery/ImageServer) near Indiana and [USDA NAIP via USGS](https://imagery.nationalmap.gov/arcgis/rest/services/USGSNAIPImagery/ImageServer) elsewhere in the contiguous US at detailed zooms. Switch providers manually near borders or gaps. Image alignment and detail vary.
+
+## GPS review and alignment
+
+Import one raw survey folder including the .nmea and .swath files. Review the fixed, mixed, float, standalone, differential, no-fix and unverified results. Fieldbook uses GGA messages within the estimated radar recording interval when timing is available, otherwise the full log. Gaps over two seconds within that interval flag a swath. A fixed status cannot establish accuracy or alignment. Older saved files without logs appear unverified. Reimport raw files in a separate project to assess them.
+
+Select flagged and exclude to park those swaths and picks outside view and exports. Restore them from Removed. Unreadable profiles and missing paths are listed separately and require reimport. The RTK-only switch filters map tracks only. Interpretations remain visible. Check lines and calibration regions after any exclusion or move.
+
+Import known points through Features. Under Align choose the selected swath, all swaths or the aerial. Pick a known destination, then tap the same physical feature on the highlighted profile path or image. Repeat with independent controls. All-swath mode allows choosing a different source swath per pair. The mean east and north shift is applied without rotation or rescaling. Inspect residuals and verify against a held-out control. Manual entries are additional shifts. Individual offsets add to the all-swath offset. Reset acts on the selected scope only.
+
+Save a project copy to retain raw coordinates and adjustments. Track GeoJSON includes quality and total shifts in international feet. Background shifts affect display and report imagery only. Always verify survey control before relying on alignment.

@@ -65,6 +65,7 @@ body #types{grid-template-columns:1fr 1fr}
 }
 </style><style>
 #list{max-height:290px;overflow:auto}
+#qRows{max-height:40vh;overflow:auto;margin:12px 0}#qRows>div{padding:8px;margin:4px;background:#eef5f6;font-size:14px}#qualityBox,#alignBox{width:min(92vw,620px)}#alignBox select{max-width:100%}#alignBox input{width:120px}#shiftStatus,#qKey{display:block}#stopCapture:not([hidden]){background:#ffde82;color:#172e39;width:100%}#stopCapture[hidden]{display:none}
 #list button[hidden],#assistPanel[hidden],#restoreBox[hidden]{display:none}
 #pickChoices{display:grid;gap:6px;max-height:55vh;overflow:auto}
 #pickChoices button{text-align:left}
@@ -120,14 +121,30 @@ body.largeMap main aside{max-height:none;position:static}
 <dialog id="outputs"><button class="close">Close</button><h2>Export data</h2><label><input type="checkbox" id="includeTracks" checked> Include active swaths in KML and DXF</label><p>Clear for a cleaner utility drawing. GeoJSON tracks export separately. Suggestions appear only after you accept them.</p><h3>Field review</h3><div class="row"><button data-act="csv">Picks CSV</button><button data-act="kml">Google Earth KML</button><button data-act="gis">Combined GeoJSON</button></div><h3>ArcGIS Pro · GeoJSON</h3><p>Use JSON To Features and choose Point or Polyline. Geographic longitude and latitude are assumed WGS84 compatible.</p><div class="row"><button id="pointsOut">Point features</button><button id="linesOut">Utility lines</button><button id="tracksOut">GNSS tracks</button></div><h3>AutoCAD / LISCAD</h3><div class="row"><button type="button" class="chooseGrid">Coordinate system</button><span class="gridBadge"></span></div><p id="cadInfo"></p><div class="row"><button id="cad">Layered DXF</button><button id="pointOut">Coordinate CSV</button><button id="prj">ESRI .prj</button></div><small>DXF R12 is unitless. Assign the displayed units and grid in CAD. Check a control shot before merging. No vertical datum or datum shift applied. KML and GeoJSON stay geographic.</small></dialog>
 <dialog id="reportBox"><button class="close">Close</button><h2>Survey report</h2><label><input type="checkbox" id="printTracks" checked> Show active swaths on map</label><label>Collection date<input type="date" id="fieldDate"></label><label>Collection notes<textarea id="methods" placeholder="Coverage, equipment, site conditions and gaps"></textarea></label><label>Interpretation and follow-up<textarea id="findings" placeholder="Evidence, uncertainty and verification needed"></textarea></label><div class="row"><label><input id="withAir" type="checkbox"> Include aerial background</label><button id="preview">Preview map</button></div><canvas width="680" height="820" id="sample"></canvas><small id="airNote"></small><p>Use Save as PDF in the print window. Turn off browser headers and footers.</p><button class="active" id="printNow">Print / Save PDF</button></dialog>
 <div id="printArea"></div>
+<dialog id="qualityBox"><h2>GPS quality review</h2><strong id="qSummary"></strong>
+<p>Exclude unreliable swaths from the workspace and exports? Keep at least one. Restore exclusions from Removed. GGA counts describe receiver status, not verified accuracy. Missing paths cannot be mapped.</p>
+<div class="row compact"><button id="qFlag">Select flagged</button><button id="qClear">Clear</button></div><div id="qRows"></div>
+<form method="dialog" class="row"><button value="cancel" id="qCancel">Cancel import</button><button value="keep" id="qKeep">Keep all</button><button class="active" value="drop" id="qDrop">Exclude selected</button></form></dialog>
+<dialog id="alignBox"><button class="close">Close</button><h2>Align to survey control</h2>
+<select id="scope"><option value="one">Selected swath</option><option value="all">All swaths including removed</option><option value="air">Aerial only</option></select>
+<label id="sourceLabel">Source swath<select id="alignSource"></select></label><p id="alignNow"></p><label>Known destination<select id="destination"></select></label>
+<div class="row compact"><button id="capture">Pick source on map</button><button id="useFocus">Use profile focus</button><button id="popPair">Undo pair</button></div>
+<div id="pairs"></div><p id="fitError"></p>
+<div class="row"><label>Move east (+)<input id="eastShift" type="number" step="any" value="0"></label><label>Move north (+)<input id="northShift" type="number" step="any" value="0"></label></div>
+<p>Use matching physical features only. Each pair contributes equally to one translation. Check residuals against independent points. This does not improve GPS quality. Survey control stays fixed. Aerial shifts affect the background only.</p>
+<div class="row"><button id="resetShift">Reset this adjustment</button><button class="active" id="applyShift">Apply shift</button></div></dialog>
+
 <dialog id="restoreBox"><button class="close">Close</button><h2>Removed swaths</h2><p>Restore a profile with its picks. Check line order after restoring.</p><div id="restoreList"></div></dialog>
 <dialog id="vertexBox"><button class="close">Close</button><h2>Choose a point or swath</h2><div id="pickChoices"></div></dialog><header><div><small>PROJECT &nbsp; / &nbsp; DS4000</small><h1 id="title">Survey workspace</h1><span id="count"></span></div><div class="row"><button id="new">+ New project</button><a href="#book" class="project">Picks</a><button data-pop="features">Features</button><button data-pop="outputs">Export</button><button id="report">PDF report</button><button hidden class="project" id="quickCsv">Picks CSV</button><button hidden class="project" id="quickKml">Google Earth KML</button><button class="project active" id="backup">Save project copy</button><button id="transfer">Save JSON</button><small class="phoneOnly">Open your saved JSON on another device with Open a saved survey. Save before leaving.</small></div></header>
 <dialog id="importer"><h1>New survey project</h1><div class="row"><button type="button" class="chooseGrid">Coordinate system</button><span class="gridBadge"></span></div><p>Choose one GPS-enabled DS4000 survey folder. Include the .path files and both 200 and 900 MHz .data and .index pairs. Use desktop Chrome or Edge for folder selection. On a phone, use Open a saved survey with the HTML or JSON file from your computer.</p>
-<label>Survey folder<input type="file" id="folder" webkitdirectory multiple></label><label><input type="checkbox" id="skipBad"> Skip unreadable swaths and show a list for review</label><label>Project name<input id="projectName" placeholder="Indiana field test" maxlength="90"></label>
+<label>Survey folder<input type="file" id="folder" webkitdirectory multiple></label><label><input type="checkbox" id="skipBad" checked> Skip unreadable swaths and show a list for review</label><label>Project name<input id="projectName" placeholder="Indiana field test" maxlength="90"></label>
 <small>Processing stays on this device. Online USGS, USDA and Indiana imagery is optional and requests tiles for the area in view. A project copy contains locations, radar previews and picks. Share it only with intended recipients.</small>
 <p id="progress" role="status"></p><div class="row"><button id="cancel">Close</button><button id="build">Download HTML</button><button id="openNew" class="active">Create and open</button></div></dialog>
 <dialog id="lineDialog"><form id="lineForm"><h2 id="dialogTitle">Create line</h2><label>Line name<input id="newName" maxlength="64" required autocomplete="off"></label><strong>Possible utility</strong><div id="types"></div><small id="notice"></small><div class="row" style="justify-content:flex-end"><button type="button" id="deleteLine" style="color:#a02e25;margin-right:auto">Delete line</button><button type="button" id="cancelLine">Cancel</button><button class="active" id="commit">Create line</button></div></form></dialog><main><aside><section><h2>Survey map · north up</h2>
 <div class="row" id="tieBox"><select id="tie" aria-label="Find a survey feature"></select><button id="locateTie">Locate</button><button id="addTie">Select</button></div><div class="row" id="refs"></div><small>◎ GPS · 🟧 Survey feature · ● Pick. Tap a track to open its profile or points in order to draw a line.</small>
+<div class="row compact"><button id="gpsReview">GPS review</button><button id="align">Align</button><label><input type="checkbox" checked id="qcColors"> GPS colors</label><label><input type="checkbox" id="fixedOnly"> RTK only · map tracks</label><label><input type="checkbox" id="showShots" checked> Features</label></div>
+<small id="qKey"><b style="color:#008c75">● Fixed</b> · 🟡 Float · 🟠 Other · 🔴 No fix · <b style="color:#b53996">● Mixed</b> · 🟣 Unverified</small><small id="shiftStatus"></small><button id="stopCapture" hidden></button>
+
 <div id="mapModes" class="row"><button class="active" data-tool="auto">Auto</button><button data-tool="track">Swaths</button><button data-tool="line">Build line</button></div>
 <small id="trackHint">Swaths mode selects through crowded points. Right-click or tap Finish to save.</small><small id="activeTrack"></small><div id="routeOrder" class="signal"></div>
 <div class="row" id="mapTools"><button id="backEdit">Undo</button><label><input id="aerial" type="checkbox" checked> Aerial</label><strong class="signal" id="mapMsg"></strong><button id="clearMap">Clear</button><button class="active" id="finish">Finish</button></div>
@@ -414,16 +431,75 @@ function preview(view,count){
  for(let k=j*count;k<(j+1)*count;k++){let ix=k*4;image.data[ix]=image.data[ix+1]=image.data[ix+2]=128+vals[k]*g;image.data[ix+3]=255}}
  ctx.putImageData(image,0,0);return canvas.toDataURL().split(',')[1]})
 }
+const namesGPS={'4':'RTK fixed','5':'RTK float','1':'Standalone GPS','2':'Differential GPS','0':'No fix','6':'Estimated','?':'Unverified'}
+function gpsInfo(data,k){
+ const q=data.quality?.[k-1],codes=Object.keys(q?.counts||{'?':1}),fixed=codes.length===1&&codes[0]==='4'
+ return {fixed,label:(codes.length>1?'Mixed · ':'')+codes.map(i=>(namesGPS[i]||'Other GGA '+i)+(q?.counts?' × '+q.counts[i]:'')).join(' / '),color:fixed?'#00c39b':codes.includes('0')?'#ef3d61':codes.includes('?')?'#9a8ec8':codes.length>1?'#e361cd':codes[0]==='5'?'#ffca36':'#ff7834',note:q?.note||'No quality log in saved project. Reimport the raw survey to check.'}
+}
+async function assess(files,s,path,last){
+ const file=files.get(s+'.nmea'),counts={}
+ if(!file)return {note:'Missing NMEA log'}
+ try{
+ let day=86400000,start=0,end=day,note='Full log',rows=[]
+ for(let line of (await file.text()).split(/[\r\n]+/)){
+  let r=line.split(','),t=r[1]
+  if(!/^\$..GGA$/.test(r[0])||!/^\d{6}(\.\d+)?$/.test(t))continue
+  let ms=Math.round((+t.slice(0,2)*3600 + +t.slice(2,4)*60 + +t.slice(4))*1000)
+  let ok=!line.includes('*')||line.slice(1,line.indexOf('*')).split('').reduce((a,c)=>a^c.charCodeAt(0),0)===parseInt(line.split('*')[1],16)
+  rows.push([ms,ok&&/^\d$/.test(r[6])&&(r[6]==='0'||r[2]&&r[4])?r[6]:'?'])
+ }
+ if(!rows.length)return {note:'No readable GGA fixes'}
+ let header=files.get(s+'.swath')
+ if(header?.size>=32){
+  let v=new DataView(await header.slice(-32).arrayBuffer()),a=Number(v.getBigInt64(0,true))%day,d=(last-Number(v.getBigInt64(8,true)))/1000
+  if(d>0&&d<day/2&&Math.abs((Number(path.getBigInt64(104,true))-a+day*1.5)%day-day/2)<60000){
+   start=a;end=a+d;note='Estimated recording interval'
+   rows=rows.map(([t,c])=>[a+(t-a+day*1.5)%day-day/2,c]).filter(([t])=>t>=start&&t<=end)
+  }
+ }
+ if(!rows.length)return {note:'No GGA in recording interval'}
+ rows.sort((a,b)=>a[0]-b[0])
+ for(let [,c] of rows)counts[c]=(counts[c]||0)+1
+ if(rows.some(([t],i)=>i&&t-rows[i-1][0]>2000)||note!=='Full log'&&(rows[0][0]-start>2000||end-rows.at(-1)[0]>2000)){counts['?']=(counts['?']||0)+1;note+=' · GPS gap >2 s'}
+ return {counts,note}
+ }catch{return {note:'Unreadable quality log'}}
+}
+function reviewGPS(data,initial){
+ const dlg=$('qualityBox'),box=$('qRows'),checks=[],ids=data.D.map((_,i)=>i+1).filter(k=>initial||active(k)),bad=ids.filter(k=>!gpsInfo(data,k).fixed)
+ box.replaceChildren()
+ $('qSummary').textContent=(ids.length-bad.length)+' RTK fixed throughout · '+bad.length+' flagged · '+(data.skipped||[]).length+' skipped'
+ $('qKeep').textContent=initial?'Keep all readable':'Close'
+ $('qCancel').hidden=!initial
+ const update=()=>{$('qDrop').disabled=!checks.some(b=>b.checked)||checks.every(b=>b.checked);$('qDrop').textContent='Exclude selected ('+checks.filter(b=>b.checked).length+')'}
+ for(let k of [...bad,...ids.filter(k=>!bad.includes(k))]){
+  let q=gpsInfo(data,k),row=document.createElement('div'),b=document.createElement('input'),l=document.createElement('label')
+  b.type='checkbox';b.value=k;b.onchange=update;checks.push(b)
+  l.append(b,' '+(data.labels?.[k-1]||'Swath '+k)+' · '+q.label)
+  row.style.borderLeft='6px solid '+q.color;row.append(l,document.createElement('br'),document.createTextNode(q.note))
+  if(!initial){let btn=document.createElement('button');btn.textContent='View';btn.onclick=()=>{dlg.close();$('fixedOnly').checked=false;visit(k);center=project(geo(pos(k,.5)));map();panel('map')};row.append(' ',btn)}
+  box.append(row)
+ }
+ for(let msg of data.skipped||[]){let row=document.createElement('div');row.textContent='Skipped · '+msg;box.append(row)}
+ $('qFlag').onclick=()=>{checks.forEach(b=>b.checked=bad.includes(+b.value));update()}
+ $('qClear').onclick=()=>{checks.forEach(b=>b.checked=false);update()}
+ update()
+ return new Promise(resolve=>{
+  dlg.onclose=()=>resolve(dlg.returnValue==='drop'?checks.filter(b=>b.checked).map(b=>+b.value):dlg.returnValue==='keep'?[]:null)
+  dlg.returnValue='';dlg.showModal();box.scrollTop=0
+ })
+}
+
 async function parseProject(){
  let files=new Map(Array.from($('folder').files,f=>[f.webkitRelativePath.toLowerCase(),f]))
- let keys=[...files.keys()].filter(k=>k.endsWith('.path')).sort((a,b)=>a.localeCompare(b,'en',{numeric:true}))
+ let keys=[...files.keys()].filter(k=>/\.(path|swath)$/.test(k)).map(k=>k.replace(/\.swath$/,'.path')).filter((k,i,a)=>a.indexOf(k)===i).sort((a,b)=>a.localeCompare(b,'en',{numeric:true}))
  if(!keys.length)throw Error('Select the survey folder containing Swath files.')
  if(new Set(keys.map(k=>k.slice(0,k.lastIndexOf('/')))).size>1)throw Error('Select one Survey subfolder at a time.')
- let skipped=[],D=[],tracks=[],curves=[],origin,scale,labels=[]
+ let skipped=[],D=[],tracks=[],curves=[],origin,scale,labels=[],quality=[]
  const read=async k=>{if(!files.has(k))throw Error('Missing '+k);return new DataView(await files.get(k).arrayBuffer())}
  for(let [number,k] of keys.entries()){let oldOrigin=origin,oldScale=scale;try{
  $('progress').textContent='Reading '+(number+1)+' of '+keys.length
  await new Promise(r=>setTimeout(r,10))
+  if(!files.has(k))throw Error('Missing GPS path')
  let v=await read(k),track=[],s=k.slice(0,-5),label=s.split('/').pop()
  if((v.byteLength-100)%36)throw Error('Unsupported path format on '+label)
  for(let i=100;i<v.byteLength;i+=36){
@@ -439,25 +515,30 @@ async function parseProject(){
  if(dx*dx+dy*dy<.01)throw Error('Stationary track on '+label)
  for(let [x,y] of track){let t=((x-a)*dx+(y-b)*dy)/(dx*dx+dy*dy);if(t>curve.at(-1)[0])curve.push([t,x,y])}
  curve.at(-1)[0]=1
- let row=[]
+ let row=[],last=-Infinity
  for(let j of [1,2]){
  let key=s+'_array0'+j,idx=await read(key+'.index'),raw=await read(key+'.data'),count=(raw.byteLength-36)/1152
  if(!Number.isInteger(count)||count<2||count>16000||idx.byteLength!==64+20*count||idx.getInt32(40,true)!==[200,900][j-1]||idx.getInt32(48,true)!==576||Math.abs(idx.getFloat32(56,true)-2.5e-10)>1e-15)throw Error('Unsupported DS4000 channel or trace count on '+label)
  for(let i=0;i<36;i++)if(raw.getUint8(i)!==idx.getUint8(i)||v.getUint8(i)!==idx.getUint8(i))throw Error('File identifiers differ on '+label)
  if(j===1){let l=+((idx.getFloat64(idx.byteLength-8,true)-idx.getFloat64(76,true))/.3048).toFixed(2);if(!(l>0&&l<100000))throw Error('Invalid length on '+label);row.push(l)}
+  last=Math.max(last,Number(idx.getBigInt64(idx.byteLength-16,true)))
  row.push(preview(raw,count))
  }
+  quality.push(await assess(files,s,v,last))
  D.push(row);curves.push(curve);tracks.push(track);labels.push(label)
  }catch(e){if(!$('skipBad').checked)throw e;origin=oldOrigin;scale=oldScale;skipped.push(k.split('/').pop()+' · '+e.message)}}
  if(!D.length)throw Error('No readable swaths. '+skipped.slice(0,3).join(' / '))
- if(skipped.length&&!confirm('Import '+D.length+' readable swaths? '+skipped.length+' omitted. See Removed for the list.\n'+skipped.slice(0,6).join('\n')))throw Error('Import cancelled.')
- return {name:$('projectName').value.trim()||'Field survey',skipped,D,curves,tracks,labels,origin,scale,P:[],refs:D.map(()=>[])}
+
+ let obj={quality,name:$('projectName').value.trim()||'Field survey',skipped,D,curves,tracks,labels,origin,scale,P:[],refs:D.map(()=>[])}
+ let exclude=await reviewGPS(obj,true)
+ if(!exclude)throw Error('Import cancelled')
+ return {...obj,removed:exclude,parked:Object.fromEntries(exclude.map(k=>[k,[]])),n:D.findIndex((_,i)=>!exclude.includes(i+1))+1}
 }
 $('build').onclick=async()=>{
  $('build').disabled=true
  try{let direct=openDirect;openDirect=false;let obj=await parseProject();if(grid&&!boundsOK(grid,obj.origin))throw Error('Survey outside selected grid bounds. Change coordinate system.');let project={...obj,gridID,prefs:readValues(prefKeys)}
  if(direct){location.href=URL.createObjectURL(new Blob([pack(project)],{type:'text/html'}));return}
- downloadProject(project);$('progress').textContent='Created '+obj.D.length+' swaths. Open the downloaded HTML in your browser.'}
+ downloadProject(project);$('progress').textContent='Created '+(obj.D.length-obj.removed.length)+' active swaths. Open the downloaded HTML in your browser.'}
  catch(e){$('progress').textContent=e.message}
  finally{$('build').disabled=false}
 }
@@ -481,7 +562,7 @@ if(!P.length)$('refs').hidden=true
 
 
 const removed=new Set(seed.removed||[]),parked=seed.parked||{},dismissed=new Set(seed.dismissed||[])
-const active=k=>!removed.has(k),live=()=>D.map((_,i)=>i+1).filter(active),sw=k=>'Swath '+String(k).padStart(3,'0')+(seed.labels?.[k-1]?' · '+seed.labels[k-1]:'')
+const active=k=>!removed.has(k),live=()=>D.map((_,i)=>i+1).filter(active),sw=k=>seed.labels?.[k-1]||'Swath '+String(k).padStart(3,'0')
 let focus=null,previous=null,tool='auto'
 const activeTracks=()=>tracks.filter((_,i)=>active(i+1))
 function baseXML(){return '<?xml version="1.0" encoding="UTF-8"?><kml xmlns="http://www.opengis.net/kml/2.2"><Document><name>Survey tracks</name>'+($('includeTracks').checked?live():[]).map(k=>'<Placemark><name>Swath '+k+'</name><LineString><coordinates>'+tracks[k-1].map(p=>geo(p).join(',')).join(' ')+'</coordinates></LineString></Placemark>').join('')}
@@ -658,6 +739,91 @@ const M=$('map'),tiles=new Map()
 function project([lon,lat]){return [(lon+180)/360,.5-Math.asinh(Math.tan(lat*Math.PI/180))/(2*Math.PI)]}
 function pixel([u,v]){let s=256*2**zoom;return [340+(u-center[0])*s,410+(v-center[1])*s]}
 const screenPt=p=>pixel(project(geo(p)))
+let shifts=structuredClone(seed.shifts||{}),pairList=[],capturing=false
+const addXY=(a,b)=>[a[0]+b[0],a[1]+b[1]],offset=k=>shifts[k]||[0,0],total=k=>addXY(offset('all'),offset(k))
+const visible=k=>active(k)&&(printing||!$('fixedOnly').checked||gpsInfo(seed,k).fixed)
+function snapCurve(k,p){
+ let v=curves[k-1], [d,f]=nearestTrack(v.map(q=>q.slice(1)),...p),j=f*(v.length-1),i=Math.min(v.length-2,Math.floor(j))
+ return [d,v[i][0]+(v[i+1][0]-v[i][0])*(j-i)]
+}
+function rebuild(){
+ tracks=seed.tracks.map((v,i)=>v.map(p=>addXY(p,total(i+1))))
+ curves=seed.curves.map((v,i)=>v.map(([t,x,y])=>[t,...addXY([x,y],total(i+1))]))
+ refs=tracks.map((v,i)=>total(i+1).some(Boolean)?P.map(p=>{let [b,t]=snapCurve(i+1,p);return [nearestTrack(v,...p)[0],t,b]}):seed.refs[i])
+ for(let p of [...picks,...Object.values(parked).flat()])p.xy=pos(p.pass,p.t)
+ if(focus)focus.xy=pos(focus.pass,focus.t)
+}
+rebuild()
+const fmt=v=>'E '+lengthText(v[0])+' / N '+lengthText(v[1])
+const scope=()=>$('scope').value==='one'?n:$('scope').value
+const controls=()=>[...anchors,...shots]
+const fields=[$('eastShift'),$('northShift')]
+function pairUpdate(){
+ let avg=[0,1].map(j=>pairList.reduce((sum,p)=>sum+p.delta[j],0)/(pairList.length||1))
+ $('pairs').replaceChildren(...pairList.map(p=>textEl('div',p.label+' · residual '+lengthText(gap(avg,p.delta),3))))
+ fields.forEach((el,j)=>{el.value=(avg[j]*factor()).toFixed(5);el.disabled=!!pairList.length})
+ $('popPair').disabled=!pairList.length
+ $('fitError').textContent=pairList.length>1?'Largest mismatch after shift '+lengthText(Math.max(...pairList.map(p=>gap(avg,p.delta))),3):pairList.length?'One pair fits exactly. Add another to check.':'Choose a point and pick its counterpart, or enter a relative shift in '+lengthUnit+'.'
+}
+function setupAlign(){
+ pairList=[];pairUpdate()
+ $('sourceLabel').style.display=scope()==='all'?'block':'none'
+ $('alignNow').textContent=(scope()==='air'?'Image only':sw(n))+' · current adjustment '+fmt(offset(scope()))+(scope()==='air'?'':' · combined on selected swath '+fmt(total(n)))+(controls().length?'':' · Add surveyed points via Features first.')
+ $('capture').disabled=!controls().length
+ $('useFocus').disabled=scope()==='air'||!controls().length||focus?.pass!==n
+}
+$('align').onclick=()=>{
+ stopCapture()
+ $('destination').replaceChildren(...controls().map((p,i)=>new Option(p.name+' · '+p.type,i)))
+ $('destination').value=$('tie').value; $('alignSource').replaceChildren(...live().map(k=>new Option(sw(k),k)));$('alignSource').value=n
+ setupAlign();$('alignBox').showModal()
+}
+$('scope').onchange=setupAlign
+$('alignSource').onchange=()=>{n=+$('alignSource').value;focus=null;$('useFocus').disabled=true;refresh();$('alignNow').textContent=sw(n)+' · current combined shift '+fmt(total(n))}
+$('popPair').onclick=()=>{pairList.pop();pairUpdate()}
+function pair(source){
+ const p=controls()[+$('destination').value]
+ if(!p)return
+ pairList.push({label:(scope()==='air'?'Image':sw(n))+' → '+p.name,delta:p.xy.map((x,j)=>x-source[j])});pairUpdate()
+}
+$('useFocus').onclick=()=>pair(focus.xy)
+function stopCapture(){capturing=false;$('stopCapture').hidden=true}
+$('stopCapture').onclick=stopCapture
+$('capture').onclick=()=>{
+ $('alignBox').close();capturing=true;panel('map')
+ if(scope()!=='air'){$('fixedOnly').checked=false;syncTracks()}
+ $('stopCapture').hidden=false;$('stopCapture').textContent='Tap '+(scope()==='air'?'aerial feature':'on '+sw(n))+' matching '+controls()[+$('destination').value].name+' · Cancel'
+ map();$('stopCapture').scrollIntoView({block:'center'})
+}
+function capturePoint(e){
+ let p=world(clickPos(M,e))
+ if(scope()!=='air'){
+  let [d,t]=snapCurve(n,p)
+  if(d>gap(world([0,0]),world([30,0])))return alert('Tap closer to the highlighted swath.')
+  p=pos(n,t)
+ }
+ stopCapture();pair(p);$('alignBox').showModal()
+}
+function changeShift(reset){
+ let delta=fields.map(el=>el.value.trim()?Number(el.value)/factor():NaN),k=scope()
+ if(!reset&&delta.some(x=>!Number.isFinite(x)||Math.abs(x)>10000))return alert('Enter valid local offsets within 10,000 ft.')
+ checkpoint()
+ if(reset)delete shifts[k];else shifts[k]=addXY(offset(k),delta)
+ rebuild();$('alignBox').close();refresh()
+}
+$('applyShift').onclick=()=>changeShift(false)
+$('resetShift').onclick=()=>changeShift(true)
+$('showShots').checked=shots.length<=25
+$('showShots').onchange=$('qcColors').onchange=$('fixedOnly').onchange=()=>{syncTracks();map()}
+$('gpsReview').onclick=async()=>{stopCapture()
+ let ids=await reviewGPS(seed,false)
+ if(!ids?.length)return
+ if(picks.some(p=>ids.includes(p.pass))&&!confirm('Also park affected picks? Lines may bridge gaps. Check line order and calibrations.'))return
+ checkpoint()
+ for(let k of ids){removed.add(k);parked[k]=picks.filter(p=>p.pass===k);picks=picks.filter(p=>p.pass!==k)}
+ chosen.clear();visit(active(n)?n:live()[0]);panel('map')
+}
+
 function fit(){
  let x=1,y=1,X=0,Y=0
  for(let a of [...activeTracks(),P,shots.map(s=>s.xy)])for(let p of a){let [u,v]=project(geo(p));x=Math.min(x,u);X=Math.max(X,u);y=Math.min(y,v);Y=Math.max(Y,v)}
@@ -681,15 +847,15 @@ M.onpointerdown=e=>{if(e.button!==0)return;skip=false;drag=[e.clientX,e.clientY,
 M.onpointermove=e=>{if(!drag)return;let dx=e.clientX-drag[0],dy=e.clientY-drag[1];if(!skip&&Math.hypot(dx,dy)<4)return;skip=true;let s=256*2**zoom
  center=[drag[2]-dx*680/M.clientWidth/s,drag[3]-dy*820/M.clientHeight/s];map()}
 M.onpointerup=M.onpointercancel=()=>drag=null
-function background(c){
+function background(c,sx,sy){
  let online=$('online').checked&&$('aerial').checked,failed=false,pending=false
  let naip=false,source=$('imagery').value,lon=center[0]*360-180,lat=Math.atan(Math.sinh((.5-center[1])*2*Math.PI))*180/Math.PI
  const ind=zoom>=12&&(source==='in'||source==='auto'&&lon>=-88.11&&lon<=-84.78&&lat>=37.76&&lat<=41.77)
  if(online){
  naip=zoom>=14&&!ind&&source!=='us'&&lon>=-125&&lon<=-66&&lat>=24&&lat<=50
  let z=Math.min(ind?21:naip?20:19,Math.round(zoom)),N=2**z,size=256*2**(zoom-z)
- for(let x=Math.floor(center[0]*N-340/size);x<=Math.min(N-1,center[0]*N+340/size);x++)
- for(let y=Math.floor(center[1]*N-410/size);y<=Math.min(N-1,center[1]*N+410/size);y++){
+ for(let x=Math.floor(center[0]*N-sx/size-340/size);x<=Math.min(N-1,center[0]*N-sx/size+340/size);x++)
+ for(let y=Math.floor(center[1]*N-sy/size-410/size);y<=Math.min(N-1,center[1]*N-sy/size+410/size);y++){
  if(x<0||y<0)continue
  let key=(ind?'IN':naip?'NAIP':'US')+z+'/'+y+'/'+x,im=tiles.get(key)
  if(!im){
@@ -711,8 +877,8 @@ function background(c){
 
  }}
  let local=!online&&$('aerial').checked&&photo.naturalWidth&&zoom>15
- if(local){let [a,b]=screenPt([-118/11,545/11]),[x,y]=screenPt([562/11,-275/11]);c.drawImage(photo,a,b,x-a,y-b)}
- $('credit').textContent=online?(ind?'Indiana Geographic Information Office':naip?'USDA NAIP via USGS':'USDA / USGS The National Map')+(pending?' · loading…':'')+(failed?(ind||naip?' · fallback USGS / check coverage':' · unavailable tiles'):'')+(zoom>(ind?20:naip?19:16)?' · enlarged beyond likely native detail':'')+' · approximate background':local?'Michigan imagery · offline':'Enable Aerial and Online for imagery'
+ if(local){let [a,b]=seed.photoBox?pixel(seed.photoBox):screenPt([-118/11,545/11]),[x,y]=seed.photoBox?pixel(seed.photoBox.slice(2)):screenPt([562/11,-275/11]);c.drawImage(photo,a,b,x-a,y-b)}
+ $('credit').textContent=online?(ind?'Indiana Geographic Information Office':naip?'USDA NAIP via USGS':'USDA / USGS The National Map')+(pending?' · loading…':'')+(failed?(ind||naip?' · fallback USGS / check coverage':' · unavailable tiles'):'')+(zoom>(ind?20:naip?19:16)?' · enlarged beyond likely native detail':'')+' · approximate background':local?(seed.photoCredit||'Michigan imagery · offline'):'Enable Aerial and Online for imagery'
 
 }
 function scaleBar(c){
@@ -729,12 +895,16 @@ const c=$('map').getContext('2d'),xy=screenPt
 c.clearRect(0,0,680,820)
 function line(v,col,w){c.beginPath();c.moveTo(...xy(v[0]));for(let a of v.slice(1))c.lineTo(...xy(a));c.strokeStyle=col;c.lineWidth=w;c.stroke()}
 function dot(a,col,r){c.beginPath();c.arc(...xy(a),r,0,7);c.fillStyle=col;c.fill()}
-background(c)
+const [sx,sy]=screenPt(offset('air')).map((x,j)=>x-screenPt([0,0])[j])
+c.save();c.translate(sx,sy);background(c,sx,sy);c.restore()
+if(offset('air').some(Boolean))$('credit').textContent+=' · image shifted '+fmt(offset('air'))
 if(!printing&&$('depth').checked)for(let r of rules)if(r.scope==='area')rectangle(c,[r.lo,r.hi])
 if(!printing&&$('muteTracks').checked)c.globalAlpha=.16
-if(!printing||$('printTracks').checked){tracks.forEach((v,i)=>{if(active(i+1)){line(v,'#14354299',4);line(v,'#b7e0f0',2)}});c.globalAlpha=1;line(tracks[n-1],'#fff',10);line(tracks[n-1],'#00857a',7)
+const colored=$('qcColors').checked&&!printing
+if(!printing||$('printTracks').checked){tracks.forEach((v,i)=>{if(visible(i+1)){line(v,'#143542bb',5);line(v,colored?gpsInfo(seed,i+1).color:'#b7e0f0',colored?3:2)}});c.globalAlpha=1
+if(visible(n)){line(tracks[n-1],'#fff',11);line(tracks[n-1],colored?gpsInfo(seed,n).color:'#00857a',7)
 if(!printing&&focus?.pass===n){dot(focus.xy,'#112b40',15);dot(focus.xy,'#ffad38',10)}
-dot(tracks[n-1][0],'#143742',9)}
+dot(tracks[n-1][0],'#143742',9)}}
 c.lineJoin='round';c.lineCap='round'
 function route(v,col){let path=v.map(q=>q.xy);line(path,'#182932',12);line(path,col,8)}
 for(let [,v] of groups())route(v,color(v[0]))
@@ -742,13 +912,13 @@ if(!printing&&chosen.size>1){c.setLineDash([14,10]);route([...chosen],'#00eaff')
 c.font='bold 22px system-ui';c.lineWidth=5;c.strokeStyle='white'
 P.forEach((a,i)=>{let [x,y]=xy(a);dot(a,'white',15);dot(a,'#25425b',12);dot(a,i===ref?'#ffbf47':'white',5);c.fillStyle='#163348';let tx=x+(i?18:-105);c.strokeText(gps(i),tx,y+7);c.fillText(gps(i),tx,y+7)})
 scaleBar(c)
-for(let p of shots){const [x,y]=xy(p.xy);c.fillStyle='#cc510c';c.fillRect(x-8,y-8,16,16);c.lineWidth=4;c.strokeStyle='white';let label=p.name.slice(0,18);let tx=x+15;if(tx+c.measureText(label).width>678)tx=x-15-c.measureText(label).width;c.strokeText(label,tx,y+7);c.fillText(label,tx,y+7)}
+if(printing||$('showShots').checked)for(let p of shots){const [x,y]=xy(p.xy);c.fillStyle='#cc510c';c.fillRect(x-5,y-5,10,10);c.lineWidth=4;c.strokeStyle='white';if(shots.length>25&&zoom<22)continue;let label=p.name.slice(0,18);let tx=x+15;if(tx+c.measureText(label).width>678)tx=x-15-c.measureText(label).width;c.strokeText(label,tx,y+7);c.fillText(label,tx,y+7)}
 for(let p of picks){dot(p.xy,'white',11);dot(p.xy,p.group?color(p):'#873bb5',8)}
 c.textAlign='center';c.font='bold 18px system-ui'
 let order=0
 if(!printing)for(let p of chosen){dot(p.xy,'#092e39',17);dot(p.xy,'#50efff',14);let [x,y]=xy(p.xy);c.fillStyle='#092e39';c.fillText(++order,x,y+6)}
 c.textAlign='left'
-if(!printing&&cursor){dot(cursor.xy,'#193443',11);dot(cursor.xy,'#ffdc39',7)}
+if(!printing&&visible(n)&&cursor){dot(cursor.xy,'#193443',11);dot(cursor.xy,'#ffdc39',7)}
 }
 // Match the same signed band on both flanks against neighboring bands and a flat alternative.
 const matches=new Map()
@@ -877,7 +1047,7 @@ for(let el of $('list').children)el.className=el.value==n?'active':''
 $('notes').textContent=picks.length+' observations · '+picks.filter(p=>p.xy).length+' mapped · '+groups().length+' possible alignments'
 renderNotebook()
 draw()}
-D.forEach(([l],i)=>{let k=i+1,o=document.createElement('option'),b=document.createElement('button');o.value=b.value=k;o.textContent='Swath '+String(k).padStart(3,'0')+' · '+l+' ft';$('pass').append(o);b.innerHTML='<b>'+String(k).padStart(3,'0')+'</b>'+l;b.onclick=()=>{visit(k)};$('list').append(b)})
+D.forEach(([l],i)=>{let k=i+1,o=document.createElement('option'),b=document.createElement('button');o.value=b.value=k;o.textContent=(seed.labels?.[i]||'Swath '+String(k).padStart(3,'0'))+' · '+l+' ft';$('pass').append(o);b.innerHTML='<b>'+String(k).padStart(3,'0')+'</b>'+l;b.querySelector('b').textContent=seed.labels?.[i]||String(k).padStart(3,'0');b.title=gpsInfo(seed,k).label;b.onclick=()=>{visit(k)};$('list').append(b)})
 $('prev').onclick=()=>step(-1);$('next').onclick=()=>step(1);$('pass').onchange=e=>visit(+e.target.value)
 for(let id of ['mode','time','gain','curvesOn'])$(id).oninput=draw
 for(let id of ['a','b']){
@@ -890,7 +1060,7 @@ const chosen=new Set(),edits=[]
 let serial=nodes().reduce((v,p)=>Math.max(v,p.seq||0),0)
 function ordered(){return [...picks].sort((a,b)=>a.seq-b.seq)}
 function checkpoint(){
- edits.push(structuredClone({picks,shots,anchors,parked,removed:[...removed],n}))
+ edits.push(structuredClone({shifts,picks,shots,anchors,parked,removed:[...removed],n}))
  if(edits.length>100)edits.shift()
 }
 function finishEdit(){chosen.clear();refresh()}
@@ -937,7 +1107,7 @@ function renderNotebook(){
 $('clearSel').onclick=()=>{chosen.clear();renderNotebook();draw()}
 $('remove').onclick=()=>{if(chosen.size){checkpoint();picks=picks.filter(p=>!chosen.has(p));finishEdit()}}
 $('unlink').onclick=()=>{if([...chosen].some(p=>p.group)){checkpoint();for(const p of chosen)Object.assign(p,{group:'',utility:'Unknown'});finishEdit()}}
-$('undo').onclick=()=>{if(edits.length){let prev=edits.pop();removed.clear();prev.removed.forEach(k=>removed.add(k));for(let k in parked)delete parked[k];Object.assign(parked,prev.parked);n=prev.n;focus=null;picks=prev.picks;shots.splice(0,shots.length,...prev.shots);anchors.splice(0,anchors.length,...prev.anchors);shotList();finishEdit()}}
+$('undo').onclick=()=>{if(edits.length){let prev=edits.pop();removed.clear();prev.removed.forEach(k=>removed.add(k));for(let k in parked)delete parked[k];Object.assign(parked,prev.parked);n=prev.n;focus=null;picks=prev.picks;shots.splice(0,shots.length,...prev.shots);anchors.splice(0,anchors.length,...prev.anchors);shifts=prev.shifts;rebuild();shotList();finishEdit()}}
 function cleanName(raw){return raw.replace(/[^a-z0-9 _-]/gi,'').trim()}
 $('types').innerHTML=Object.entries(colors).map(([name,col])=>'<label><input type="radio" name="utility" value="'+name+'"><i class="sw" style="background:'+col+'"></i>'+name+'</label>').join('')
 let editing=null
@@ -971,7 +1141,7 @@ $('lineForm').onsubmit=e=>{
  $('lineDialog').close();finishEdit()
 }
 function visit(k,t=null){
- if(!active(k)||!D[k-1])return
+ stopCapture();if(!active(k)||!D[k-1])return
  if(k!==n)previous=n
  n=k;focus=t==null?null:{pass:k,t,xy:pos(k,t)};refresh();panel('radar')
 }
@@ -990,12 +1160,17 @@ function syncTracks(){
  const omitted=seed.skipped||[]
  $('count').textContent=(D.length-removed.size)+' of '+D.length+' swaths · '+(P.length+shots.length)+' field points'
  $('activeTrack').textContent=sw(n)+(focus?.pass===n?' · '+lengthText(focus.t*D[n-1][0])+' from start (approx.)':'')
+ $('qKey').hidden=!$('qcColors').checked
+ $('qKey').style.display=$('qcColors').checked?'block':'none'
+ $('activeTrack').textContent+=' · '+gpsInfo(seed,n).label+(visible(n)?'':' · track hidden by filter')
+ $('gpsReview').textContent='GPS review · '+live().filter(k=>!gpsInfo(seed,k).fixed).length+' flagged'
+ $('shiftStatus').textContent=[total(n).some(Boolean)?'Swath '+fmt(total(n)):'',offset('air').some(Boolean)?'Aerial '+fmt(offset('air')):''].filter(Boolean).join(' · ')
  $('prior').disabled=!previous||!active(previous)
  $('exclude').disabled=D.length-removed.size<=1
  $('restoreBtn').hidden=!removed.size&&!omitted.length
  $('restoreBtn').textContent='Removed ('+removed.size+')'+(omitted.length?' · Skipped ('+omitted.length+')':'')
  for(let k of D.keys()){
-  $('pass').options[k].hidden=$('pass').options[k].disabled=$('list').children[k].hidden=removed.has(k+1)
+  $('list').children[k].style.borderLeft=$('qcColors').checked?'5px solid '+gpsInfo(seed,k+1).color:''; $('pass').options[k].hidden=$('pass').options[k].disabled=$('list').children[k].hidden=removed.has(k+1)
  }
 }
 $('exclude').onclick=()=>{
@@ -1024,7 +1199,7 @@ function nearestTrack(v,x,y){
 function nearby(e){
  const r=M.getBoundingClientRect(),x=e.clientX-r.left,y=e.clientY-r.top
  let hits=[]
- for(let k of live()){
+ for(let k of live().filter(visible)){
   const screen=p=>{let [a,b]=screenPt(p);return [a*r.width/680,b*r.height/820]}
   const [d]=nearestTrack(tracks[k-1].map(screen),x,y)
   if(d>(e.pointerType==='touch'?17:10))continue
@@ -1036,10 +1211,11 @@ function nearby(e){
 }
 $('map').onclick=e=>{
  if(skip){skip=false;return}
+ if(capturing)return capturePoint(e)
  const r=M.getBoundingClientRect(),box=$('pickChoices');box.replaceChildren()
  let options=[]
  if(tool!=='track'){
-  let hits=nodes().map(p=>{const [x,y]=screenPt(p.xy);return [Math.hypot(x*r.width/680+r.left-e.clientX,y*r.height/820+r.top-e.clientY),p]}).sort((a,b)=>a[0]-b[0])
+  let hits=nodes().filter(p=>$('showShots').checked||!shots.includes(p)).map(p=>{const [x,y]=screenPt(p.xy);return [Math.hypot(x*r.width/680+r.left-e.clientX,y*r.height/820+r.top-e.clientY),p]}).sort((a,b)=>a[0]-b[0])
   for(let [d,p] of hits){
    if(d>14||d>hits[0][0]+4)break
    options.push([(chosen.has(p)?'Deselect ':'Select ')+nodeName(p)+(p.pass?' · '+sw(p.pass)+' · '+p.MHz+' MHz · '+p.ns+' ns':' · '+p.type),()=>togglePick(p)])
@@ -1162,7 +1338,7 @@ function feature(name,type,lat,lon){
  return {name,type,xy}
 }
 $('addTie').onclick=()=>togglePick([...anchors,...shots][+$('tie').value])
-$('locateTie').onclick=()=>{const p=[...anchors,...shots][+$('tie').value];center=project(geo(p.xy));zoom=Math.max(zoom,21);map()}
+$('locateTie').onclick=()=>{$('showShots').checked=true;const p=[...anchors,...shots][+$('tie').value];center=project(geo(p.xy));zoom=Math.max(zoom,22);map()}
 function shotList(){
  const pts=[...anchors,...shots]
  $('tieBox').style.display=pts.length?'flex':'none'
@@ -1170,7 +1346,7 @@ function shotList(){
  $('shotList').replaceChildren()
  shots.forEach((s,i)=>{let d=document.createElement('div'),b=document.createElement('button');d.className='row';b.textContent='Remove';b.onclick=()=>{if(confirm('Remove '+s.name+'?')){checkpoint();shots.splice(i,1);shotList();fit();finishEdit()}};d.append(b,s.name+' · '+s.type+' · '+geo(s.xy).reverse().map(x=>x.toFixed(7)).join(', ')+(grid?' · '+locationText(s.xy):''));$('shotList').append(d)})
 }
-function addShots(v){checkpoint();shots.push(...v);shotList();fit();refresh()}
+function addShots(v){checkpoint();$('showShots').checked=true;shots.push(...v);shotList();fit();refresh()}
 $('pointForm').onsubmit=e=>{e.preventDefault();try{addShots([toFeature(...['fname','ftype','flat','flon'].map(id=>$(id).value))]);$('fname').value=''}catch(err){alert(err.message)}}
 $('template').onclick=()=>save($('csvFields').textContent+'\n','features.csv')
 $('featureCSV').onchange=async e=>{
@@ -1186,7 +1362,7 @@ function shapes(which){
  const add=(type,coordinates,properties)=>features.push({type:'Feature',geometry:{type,coordinates},properties})
  if(['points','all'].includes(which))for(let {xy,...p} of points())add('Point',geo(xy),{name:p.name,type:p.type,source:p.source,group:p.group||'',review:p.review||'',pass:p.pass||null,ft:p.ft??null,ns:p.ns??null,MHz:p.MHz??null,est_depth_ft:p.est_depth_ft??null,velocity_ft_ns:p.velocity_ft_ns??null,time_zero_ns:p.time_zero_ns??null,depth:p.est_depth??null,depth_unit:lengthUnit,calibration:p.calibration||""})
  if(['lines','all'].includes(which))for(let [group,g] of groups())add('LineString',g.map(p=>geo(p.xy)),{group,utility:kind(g[0]),stroke:color(g[0]),status:'Unverified',vertices:g.map(nodeName).join(' → '),review:'Interpreted by user',passes:g.filter(p=>p.pass).map(p=>p.pass).join(','),depths:g.map(p=>nodeName(p)+labelDepth(p,true)).join(' / ')})
- if(which==='tracks')tracks.forEach((v,i)=>active(i+1)&&add('LineString',v.map(geo),{swath:i+1,name:seed.labels?.[i]||'Swath '+(i+1),length_ft:D[i][0]}))
+ if(which==='tracks')tracks.forEach((v,i)=>active(i+1)&&add('LineString',v.map(geo),{swath:i+1,name:seed.labels?.[i]||'Swath '+(i+1),gps_quality:gpsInfo(seed,i+1).label,shift_e_ft:total(i+1)[0],shift_n_ft:total(i+1)[1],length_ft:D[i][0]}))
  if(!features.length)return alert('No matching features yet.')
  save(JSON.stringify({type:'FeatureCollection',features}),which+'.geojson')
 }
@@ -1244,6 +1420,8 @@ $('printNow').onclick=async()=>{
  add('p',[$('fieldDate').value||'Collection date unspecified',$('author').value,$('company').value].filter(Boolean).join('  ·  '))
  if(removed.size||seed.skipped?.length)add('p','Omitted swaths · '+[...[...removed].map(sw),...(seed.skipped||[])].join(', '))
  add('p','The survey contains '+live().length+' active georeferenced swaths totaling '+lengthText(D.filter((_,i)=>active(i+1)).reduce((s,d)=>s+d[0],0))+' with 200 and 900 MHz radar profiles. The review contains '+picks.length+' radar picks, '+gs.length+' interpreted lines and '+(P.length+shots.length)+' reference or field features.')
+ add('p',live().filter(k=>gpsInfo(seed,k).fixed).length+' active swaths reported RTK fixed throughout the reviewed samples. '+live().filter(k=>!gpsInfo(seed,k).fixed).map(k=>sw(k)+' · '+gpsInfo(seed,k).label).join(' / '))
+ if(Object.keys(shifts).length)add('p','Adjustments · '+Object.keys(shifts).map(k=>(k==='air'?'Background only':k==='all'?'All tracks':sw(+k))+' '+fmt(offset(k))).join(' · '))
  const cv=add('canvas','');cv.width=680;cv.height=820;cv.getContext('2d').drawImage($('sample'),0,0)
  add('small','North up · '+$('airNote').textContent.replace(' · Check coverage before printing.','')+($('printTracks').checked?' · Blue-gray tracks, teal active swath':' · Tracks omitted')+' · Purple unlinked picks and orange squares for field features.')
  add('p',counts.filter(([,v])=>v.length).map(([k,v])=>k+' ('+v.length+')').join('   /   ')||'No utility lines were assigned.')
@@ -1270,7 +1448,7 @@ $('backEdit').onclick=()=>$('undo').click()
  $('backup').onclick=$('transfer').onclick=e=>{
  const settings={}
  for(let id of ['curvesOn','time','gain','mode','depth','smooth'])settings[id]=$(id).type==='checkbox'?$(id).checked:$(id).value
- downloadProject({...seed,removed:[...removed],parked,dismissed:[...dismissed],gridID,anchors,calibrations:rules,legacyDepth:fallback,picks,n,settings,shots,report:readValues(reportKeys),prefs:readValues(prefKeys)},e.currentTarget.id==='transfer')
+ downloadProject({...seed,shifts,removed:[...removed],parked,dismissed:[...dismissed],gridID,anchors,calibrations:rules,legacyDepth:fallback,picks,n,settings,shots,report:readValues(reportKeys),prefs:readValues(prefKeys)},e.currentTarget.id==='transfer')
  }
  n=seed.n||1
  for(let [id,v] of Object.entries(seed.settings||{})){if(!['curvesOn','time','gain','mode','depth','smooth'].includes(id))continue;if($(id).type==='checkbox')$(id).checked=v;else $(id).value=v}
