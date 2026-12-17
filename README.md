@@ -8,7 +8,7 @@ Open index.html in a current desktop Chrome or Edge browser. To deploy as a stat
 - Download the standalone HTML before leaving the office. The guide PDF is also embedded.
 - Choose New survey. Select one GNSS-enabled Leica DS4000 Survey folder matching the tested format. Keep all original files. The reader expects Web Mercator .path records, paired 200/900 MHz Array01/02 .data and .index files, 576 stored samples, 0.25 ns sampling and 2 to 16,000 traces per channel per pass. Check swath counts and inspect tracks. It does not validate RTK fix throughout.
 - Open the downloaded HTML in a browser. Save project copy before leaving. The original raw radar files are separate. Project copies contain location data and reviewer information. Open only trusted HTML files.
-- Online USGS imagery requests geographic map tiles. Check imagery coverage in report preview. Other functions work offline.
+- Online aerial maps request the viewed area from Indiana Geographic Information Office or USGS (USDA NAIP or USGS base). Check imagery coverage in report preview. Other functions work offline.
 - Features accepts individual observations or CSV with name,type,latitude,longitude. Use signed decimal degrees with matching datum. Supply simple values without commas. No elevation is inferred.
 - Export ArcGIS GeoJSON as separate layers. Use JSON To Features with Point or Polyline. DXF R12 and coordinate CSV use local survey units by default or the grid selected under Coordinate system. DXF R12 has no embedded drawing units. Set units in the destination. The optional matching .prj describes the selected State Plane system.
 - PDF report uses the browser print dialog. Choose Save as PDF and disable browser headers and footers.
@@ -39,3 +39,12 @@ https://www.pure.ed.ac.uk/ws/files/289289959/Hyperbola_Fitting_Revised.pdf
 
 ## Phones
 Open https://marcoslar426.github.io/gpr-fieldbook/ and choose Open a saved survey. Transfer project JSON or HTML privately from your computer. Switch views with Map, Radar, Picks and Files. Enlarge profiles and swipe across the image for precise picks. Save JSON under Files before leaving or refreshing. There is no cloud sync. Use desktop Chrome or Edge for raw folder imports.
+
+## Dense surveys
+Open older HTML or JSON projects with Open a saved survey. In Swaths mode, click a track to move the approximate orange guide. At overlaps choose the pass. Radar position uses forward progress and can be wrong on reversals, curved paths or GNSS gaps. Review original files as needed.
+- Build line includes new picks in selection order. Locate and Select work with survey references and imported features. With two points, View projects the last segment to nearby tracks up to 65 ft ahead. Unassigned points within 2 ft of that direction can be selected. Check every vertex. Extend continues a saved line. A point can belong to one line.
+- Suggest hyperbolas scores bilateral curved bands against flat bands in current background-removed channel previews. It uses example velocities independent of depth calibration. Sensitivity changes the threshold and number shown. It can miss crossings and match unrelated patterns. No utility classification or depth is inferred. Only accepted picks are exported. Reset dismissed affects the active pass.
+- Remove swath excludes its track and parks picks in project backups. Remaining line vertices may bridge a gap. Review them and any shared calibrations. Restore under Removed. A skipped unreadable file requires a new import. Keep raw files.
+- Turn off track inclusion in the KML/DXF or report controls to emphasize interpretations. GeoJSON offers separate tracks and lines.
+- Features accepts signed decimal degrees or packed DD.MMSS and optional reversed values. Confirm format and coordinate frame with control before use.
+- Auto aerial uses [Indiana orthoimagery](https://di-ingov.img.arcgis.com/arcgis/rest/services/DynamicWebMercator/Indiana_Current_Imagery/ImageServer) near Indiana and [USDA NAIP via USGS](https://imagery.nationalmap.gov/arcgis/rest/services/USGSNAIPImagery/ImageServer) elsewhere in the contiguous US at detailed zooms. Switch providers manually near borders or gaps. Image alignment and detail vary.
