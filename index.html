@@ -136,7 +136,7 @@ body.largeMap main aside{max-height:none;position:static}
 <p>Use matching physical features only. Each pair contributes equally to one translation. Check residuals against independent points. This does not improve GPS quality. Survey control stays fixed. Aerial shifts affect the background only.</p>
 <div class="row"><button id="resetShift">Reset this adjustment</button><button class="active" id="applyShift">Apply shift</button></div></dialog>
 
-<dialog id="matchBox"><h2 id="matchTitle"></h2><p id="matchPrimary"></p><p id="matchOther"></p><p id="matchNote"></p><div class="row compact"><button id="cancel14">Cancel</button><button id="separate14">Separate pick</button><button id="matchYes" class="active">Confirm match</button></div></dialog>
+<dialog id="matchBox"><h2 id="matchTitle"></h2><p id="matchPrimary"></p><p id="matchOther"></p><p id="matchNote"></p><div class="row compact"><button id="cancel14">Cancel</button><button id="movePeak">Move to peak</button><button id="separate14">Separate pick</button><button id="matchYes" class="active">Confirm match</button></div></dialog>
 <dialog id="restoreBox"><button class="close">Close</button><h2>Removed swaths</h2><p>Restore a profile with its picks. Check line order after restoring.</p><div id="restoreList"></div></dialog>
 <dialog id="vertexBox"><button class="close">Close</button><h2>Choose a point or swath</h2><div id="pickChoices"></div></dialog><header><div><small>PROJECT &nbsp; / &nbsp; DS4000</small><h1 id="title">Survey workspace</h1><span id="count"></span></div><div class="row"><button id="new">+ New project</button><a href="#book" class="project">Picks</a><button data-pop="features">Features</button><button data-pop="outputs">Export</button><button id="report">PDF report</button><button hidden class="project" id="quickCsv">Picks CSV</button><button hidden class="project" id="quickKml">Google Earth KML</button><button class="project active" id="backup">Save project copy</button><button id="transfer">Save JSON</button><small class="phoneOnly">Open your saved JSON on another device with Open a saved survey. Save before leaving.</small></div></header>
 <dialog id="importer"><h1>New survey project</h1><div class="row"><button type="button" class="chooseGrid">Coordinate system</button><span class="gridBadge"></span></div><p>Choose one GPS-enabled DS4000 survey folder. Include the .path files and both 200 and 900 MHz .data and .index pairs. Use desktop Chrome or Edge for folder selection. On a phone, use Open a saved survey with the HTML or JSON file from your computer.</p>
@@ -205,7 +205,7 @@ body.largeMap main aside{max-height:none;position:static}
 <div id="assistPanel" hidden><div class="row compact"><label>Sensitivity <select id="sense"><option value="2">Low</option><option value="4" selected>Medium</option><option value="7">High</option></select></label><button id="resetIdeas">Reset dismissed</button></div>
 <small>Both = within 0.6 ft and 4 ns after channel zeros. Pink curves are unverified shape matches. Tap a curve or + to add a pick. × dismisses it. Only saved picks export.</small><div id="results"></div></div>
 <div id="read" class="signal">Hover to read distance and time. Click a reflection to mark it.</div>
-<small id="linkHint14" style="display:block;color:#096461;margin:5px 0"></small>
+<button hidden id="cancelPeak">Cancel move</button><small id="linkHint14" style="display:block;color:#096461;margin:5px 0"></small>
 <button class="phoneOnly enlarge" aria-pressed="false">Enlarge profile</button><small id="reviewHit" role="status" style="display:block;color:#895007"></small><details style="margin:5px 0"><summary>Reading the profiles and static gaps</summary>
 <p><b>Time on the left, estimated depth on the right.</b> Turn on Show depth. The scale uses the calibration at the cursor, selected crossing or profile center, in that order. A dash means the time is before zero or calibration is unavailable. Example values are unverified. Check known cover before estimating depth.</p>
 <p><b>Inspect a crossing.</b> Look for a consistent apex and two flanks. Compare the other frequency at the same distance, then check a nearby pass for a plausible continuation. A hyperbola alone does not identify a pipe or its contents.</p>
@@ -1117,6 +1117,49 @@ function depthAxis(c,j,T){
  c.restore()
 }
 
+let dragPeak=null,aimPeak=null
+function clearPeak(){
+ if(dragPeak)dragPeak.el.style.cursor=''
+ dragPeak=aimPeak=null;$('cancelPeak').hidden=true
+}
+$('cancelPeak').onclick=()=>{clearPeak();draw()}
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&(dragPeak||aimPeak)){clearPeak();draw()}})
+function bindPeak(el,read){
+ let suppress=false
+ function release(){dragPeak=null;el.style.cursor='';$('lens13').hidden=true;cursor=null;draw()}
+ el.addEventListener('pointerdown',e=>{
+  suppress=false
+  if(e.button!==0||!e.isPrimary||range13||requestPin||modifying||aimPeak)return
+  const p=read(e),source=p&&nearPeak(p,e.pointerType==='touch')
+  if(!source)return
+  dragPeak={source,el,id:e.pointerId,x:e.clientX,y:e.clientY}
+  el.setPointerCapture(e.pointerId)
+ })
+ el.addEventListener('touchmove',e=>{if(dragPeak?.el===el&&e.cancelable)e.preventDefault()},{passive:false})
+ el.addEventListener('pointermove',e=>{
+  if(dragPeak?.el!==el||dragPeak.id!==e.pointerId)return
+  if(!dragPeak.moved&&Math.hypot(e.clientX-dragPeak.x,e.clientY-dragPeak.y)<3)return
+  dragPeak.moved=true;suppress=true;el.style.cursor='grabbing'
+  dragPeak.preview=read(e)
+ })
+ el.addEventListener('pointerup',e=>{
+  if(dragPeak?.el!==el||dragPeak.id!==e.pointerId)return
+  const {source,moved}=dragPeak,p=read(e)
+  release()
+  if(moved&&p&&source.pass===n&&picks.includes(source))matchDialog14(source,p,false,true)
+ })
+ el.addEventListener('lostpointercapture',()=>{if(dragPeak?.el===el)release()})
+ el.addEventListener('click',e=>{
+  if(suppress){e.stopImmediatePropagation();suppress=false;return}
+  if(!aimPeak)return
+  e.stopImmediatePropagation()
+  const p=read(e),source=aimPeak
+  if(p&&p.MHz!==source.MHz&&source.pass===n&&picks.includes(source)){
+   clearPeak();draw();matchDialog14(source,p,false,true)
+  }
+ },true)
+}
+
 function reference14(p){
  const MHz=p.MHz===200?900:200,r=calibration(p),z=r['z'+p.MHz],other=r['z'+MHz]
  const aligned=Number.isFinite(z)&&Number.isFinite(other)&&p.ns>=z
@@ -1127,7 +1170,7 @@ function marker14(c,MHz,T){
  c.save()
  for(let p of picks){
   if(p.pass!==n||!depthOK(p))continue
-  const own=p.MHz===MHz,pt=own?p:(p.match14||reference14(p))
+  const own=p.MHz===MHz,pt=own?p:((dragPeak?.source===p&&dragPeak.preview)||p.match14||reference14(p))
   if(pt.ns<0||pt.ns>T)continue
   const x=75+1100*pt.t,y=34+pt.ns/T*270
   c.beginPath();c.arc(x,y,own?10:12,0,2*Math.PI)
@@ -1143,26 +1186,31 @@ function matchText14(p){
  let m=p.match14
  return m?' · Also marked '+m.MHz+' MHz at '+lengthText(m.t*D[p.pass-1][0])+' / '+m.ns+' ns':''
 }
-function matchDialog14(p,other,fromSuggestion=false){
- const dlg=$('matchBox'),ref=reference14(p),m=p.match14
+function matchDialog14(p,other,fromSuggestion=false,adjust=false){
+ const dlg=$('matchBox'),ref=reference14(p),m=adjust?null:p.match14
  const fmt=a=>a.MHz+' MHz · '+lengthText(a.t*D[p.pass-1][0])+' · '+(+a.ns.toFixed(2))+' ns'
  $('matchTitle').textContent=(m?'Matched profiles':'Same reflection?')+' · #'+p.uid
  $('matchPrimary').textContent='Original · '+fmt(p)
- $('matchOther').textContent=(m?'Matched · ':fromSuggestion?'Suggested · ':'Reference · ')+fmt(m||other)
+ $('matchOther').textContent=(adjust?'Adjusted peak · ':m?'Matched · ':fromSuggestion?'Suggested · ':'Reference · ')+fmt(m||other)
  $('matchNote').textContent=(ref.approx&&!m?'Approximate reference. Check channel zeros. ':'')+'A match records your visual review. The original position stays fixed. It does not verify a utility.'
- $('matchYes').textContent=m?'Remove match':'Confirm match'
+ $('movePeak').hidden=p.pass!==n||!!range13
+ $('movePeak').onclick=()=>{
+  dlg.close();clearPeak();aimPeak=p;$('cancelPeak').hidden=false;draw()
+  $(p.MHz===200?'b':'a').scrollIntoView({block:'center'})
+ }
+ $('matchYes').textContent=m?'Remove match':adjust&&p.match14?'Update match':'Confirm match'
  $('matchYes').onclick=()=>{
   checkpoint()
   if(m)delete p.match14
   else p.match14={MHz:other.MHz,t:other.t,ns:+other.ns.toFixed(3)}
   dlg.close();refresh()
  }
- $('separate14').hidden=!other
+ $('separate14').hidden=!other||adjust
  $('separate14').onclick=()=>{dlg.close();addPick(other,true)}
  $('cancel14').onclick=()=>dlg.close()
  dlg.showModal()
 }
-function hit14(p,touch=false){
+function nearPeak(p,touch=false){
  let d=Infinity,found=null
  for(let q of picks){
   if(q.pass!==p.pass||!depthOK(q))continue
@@ -1171,13 +1219,18 @@ function hit14(p,touch=false){
   let distance=Math.hypot((m.t-p.t)*1100,(m.ns-p.ns)*270/+$('time').value)
   if(distance<(touch?24:15)&&distance<d){found=own?null:q;d=distance}
  }
+ return found
+}
+function hit14(p,touch=false){
+ const found=nearPeak(p,touch)
  if(!found)return false
  matchDialog14(found,p,!!p.suggested)
  return true
 }
 function matchHint14(T){
  const a=picks.filter(p=>p.pass===n&&depthOK(p)),miss=a.filter(p=>{let q=p.match14||reference14(p);return q.ns<0||q.ns>T}).length
- $('linkHint14').textContent='Dashed white = opposite channel reference. Tap it to confirm. Green = matched on both. '+(miss?miss+' outside the time window. ':'')+(a.some(p=>!p.match14&&reference14(p).approx)?'Approximate timing · check channel zeros.':'')
+ if(aimPeak){$('linkHint14').textContent='Tap the actual peak on '+(1100-aimPeak.MHz)+' MHz for #'+aimPeak.uid+'. Escape cancels.';return}
+ $('linkHint14').textContent='Drag the dashed white reference to the peak or tap it to confirm. Green = matched on both. '+(miss?miss+' outside the time window. ':'')+(a.some(p=>!p.match14&&reference14(p).approx)?'Approximate timing · check channel zeros.':'')
 }
 
 function draw(){
@@ -1209,7 +1262,7 @@ if(cursor){c.fillStyle='#ffca3a';c.fillRect(75+1100*cursor.t,34,2,270)}
  marker14(c,j?900:200,T)
 }matchHint14(T);map()}
 function refresh(){
-syncUnits()
+clearPeak();syncUnits()
  syncTracks()
 $('pass').value=n;cursor=null;$('read').textContent='Tap or click a reflection to add a pick.'
 
@@ -1233,7 +1286,8 @@ let el=$(id);function read(e){let r=el.getBoundingClientRect(),t=((e.clientX-r.l
 let ns=+(y*$('time').value).toFixed(2),ft=+(t*D[n-1][0]).toFixed(2);$('read').textContent=lengthText(t*D[n-1][0])+' from start · '+ns+' ns · '+(id==='a'?200:900)+' MHz'+labelDepth({pass:n,xy:pos(n,t),ns,MHz:id==='a'?200:900})+($('depth').checked?' · '+scopeTitle(calibration({pass:n,xy:pos(n,t)})):'')+(P.length?' · ~'+lengthText(gap(pos(n,t),P[ref]))+' to '+gps(ref):'')
 if(grid)$('read').textContent+=' · '+locationText(pos(n,t))
 return {pass:n,t,ft,ns,MHz:id==='a'?200:900,xy:R[n]?pos(n,t):null,group:$('group').value.replace(/[^a-z0-9 _-]/gi,'').trim()}}
-el.onpointermove=e=>{cursor=read(e);draw();lens13(el,e)};el.onpointerleave=()=>{$('lens13').hidden=true;cursor=null;draw()};el.onclick=e=>{let p=read(e);if(p&&range13){$('sliceInfo').textContent='Switch to Profiles to add picks.';return}if(p&&!profileAction(p)&&!hit14(p,e.pointerType==="touch")&&!takeNear(p)){addPick(p,true)}}}
+bindPeak(el,read)
+el.onpointermove=e=>{cursor=read(e);if(!dragPeak)el.style.cursor=aimPeak?"crosshair":cursor&&nearPeak(cursor)?"grab":"";draw();lens13(el,e)};el.onpointerleave=()=>{$('lens13').hidden=true;cursor=null;draw()};el.onclick=e=>{let p=read(e);if(p&&range13){$('sliceInfo').textContent='Switch to Profiles to add picks.';return}if(p&&!profileAction(p)&&!hit14(p,e.pointerType==="touch")&&!takeNear(p)){addPick(p,true)}}}
 const chosen=new Set(),edits=[]
 let serial=nodes().reduce((v,p)=>Math.max(v,p.seq||0),0)
 function ordered(){return [...picks].sort((a,b)=>a.seq-b.seq)}
@@ -1865,7 +1919,7 @@ function updateDesk(){
  if(pane==='slice')slice13()
  if(pane==='trace')$('paths13').textContent=chosen.size?'Ready · '+chosen.size+' in draft. Find continuations to recalculate.':'Choose a starting pick or feature.'
 }
-function setPane(key){
+function setPane(key){clearPeak()
  pane=key;range13=null;requestPin=false
  for(let b of $('tabs13').children){
   b.classList.toggle('active',b.dataset.pane===key);b.setAttribute('aria-pressed',b.dataset.pane===key)
