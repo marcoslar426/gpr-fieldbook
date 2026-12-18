@@ -158,7 +158,7 @@ body.largeMap main aside{max-height:none;position:static}
 <div class="nextCross" id="nextCross"></div>
 <p id="hint" class="warn"></p>
 <div class="row"><select id="mode"><option value="1">Background removed</option><option value="0">Background retained</option></select><select id="time"><option>36</option><option selected>72</option><option>128</option></select> ns window <label>Contrast <input style="width:95px;vertical-align:middle" type="range" id="gain" min="40" max="230" value="100"></label></div>
-<div class="row"><label><input type="checkbox" id="smooth" checked> Smooth image</label><label><input type="checkbox" id="depth"> Show depth (<span class="u"></span>)</label><button class="active" id="calibrate">Calibrate depth</button><button id="calTip">Depth guide</button><label><input type="checkbox" id="curvesOn" checked> Fitted curves</label></div>
+<div class="row"><label><input type="checkbox" id="smooth" checked> Smooth image</label><label><input type="checkbox" id="depth"> Show depth &amp; right scale (<span class="u"></span>)</label><button class="active" id="calibrate">Calibrate depth</button><button id="calTip">Depth guide</button><label><input type="checkbox" id="curvesOn" checked> Fitted curves</label></div>
 <style>
 #calBox{width:min(1050px,97vw);padding:20px}#calBox h2{font-size:22px}#calBox input[type=number]{width:105px;margin:0}#calBox .row{gap:12px}#calBox .band{background:#eff6f6;padding:10px;border-radius:8px;margin:8px 0}#calBox canvas{touch-action:manipulation}#region{width:min(290px,100%);margin:auto}#calBox [hidden],#guideBox [hidden]{display:none}#calBox .row label{font-weight:600;font-size:14px}#calBox summary{padding:4px}#calMsg{font-weight:600;color:#12645c}#calList{max-height:170px;overflow:auto}#calList div{padding:5px;border-bottom:1px solid #e0ebee}#calList button{margin-right:7px}#calInfo{padding:4px 0;color:#285157;font-size:13px}#calTab,#readTab{flex:1}#pickChoices{max-height:190px;overflow:auto}#pickChoices button{margin:4px}#unitPref{display:block;margin:4px 0 12px;width:100%}#scopeName{width:180px;margin:0}#exampleRange{width:100%;accent-color:#007768}#calLearn{padding:16px;background:#f0f7f6;border-radius:12px;margin:10px 0}
 </style>
@@ -188,7 +188,10 @@ body.largeMap main aside{max-height:none;position:static}
 <div id="assistPanel" hidden><div class="row compact"><label>Sensitivity <select id="sense"><option value="2">Low</option><option value="4" selected>Medium</option><option value="7">High</option></select></label><button id="resetIdeas">Reset dismissed</button></div>
 <small>Pink curves are unverified shape matches. Tap a curve or + to add a pick. × dismisses it. Only saved picks export.</small><div id="results"></div></div>
 <div id="read" class="signal">Hover to read distance and time. Click a reflection to mark it.</div>
-<button class="phoneOnly enlarge" aria-pressed="false">Enlarge profile</button><div class="profiles"><canvas id="a" width="1200" height="345"></canvas><canvas id="b" width="1200" height="345"></canvas></div>
+<button class="phoneOnly enlarge" aria-pressed="false">Enlarge profile</button><small id="reviewHit" role="status" style="display:block;color:#895007"></small><details style="margin:5px 0"><summary>Reading the profiles and static gaps</summary>
+<p><b>Time on the left, estimated depth on the right.</b> Turn on Show depth. The scale uses the calibration at the cursor, selected crossing or profile center, in that order. A dash means the time is before zero or calibration is unavailable. Example values are unverified. Check known cover before estimating depth.</p>
+<p><b>Inspect a crossing.</b> Look for a consistent apex and two flanks. Compare the other frequency at the same distance, then check a nearby pass for a plausible continuation. A hyperbola alone does not identify a pipe or its contents.</p>
+<p><b>Static or a gap?</b> Toggle background removal and lower contrast. Compare both channels. A full-height stripe warrants a check of recorded traces and acquisition conditions. A gradual loss of deeper detail may reflect attenuation. Repeat across the area from another direction. Leave an uncertain gap unresolved.</p></details><div class="profiles"><canvas id="a" width="1200" height="345"></canvas><canvas id="b" width="1200" height="345"></canvas></div>
 <small>Dual-gain preview · 512 samples. Horizontal axis follows travel from the first trace. Vertical axis is sample time from record start, without time-zero or velocity correction. Shading is normalized. Changing window or pass changes aspect ratio.</small></section>
 <section id="book"><h2>Interpretation notebook</h2>
 <p>Check rows or click existing circles on the radar. Selected picks turn cyan. Map lines follow selection order.</p>
@@ -967,17 +970,17 @@ function candidates(j){
   for(let v of [.19,.25,.32,.4,.49]){
    const rise=j?4:8,span=v/2*Math.sqrt(rise*(2*time+rise)),radius=Math.round(span*sx)
    if(radius<5||x<radius||x+radius>=width||y+rise*4>500)continue
-   let left=0,right=0,flat=0,hits=0
+   let left=0,right=0,flat=0,hits=0,leftHits=0
    for(let i=1;i<=8;i++){
     let off=Math.round(radius*i/8),row=Math.round(4*Math.hypot(time,2*off/sx/v))
     if(row>502)break
     let l=sign*band(x-off,row),r=sign*band(x+off,row)
     left+=Math.min(120,l);right+=Math.min(120,r)
     flat+=sign*(band(x-off,y)+band(x+off,y))
-    hits+=Number(l>16)+Number(r>16)
+    leftHits+=Number(l>16);hits+=Number(l>16)+Number(r>16)
    }
    const score=(left+right)/16+.3*Math.min(left,right)/8-Math.max(0,flat/16)*.7
-   if(hits>=10&&Math.min(left,right)>110&&score>24)list.push({score,pass:n,MHz:j?900:200,t:x/(width-1),ns:time,v,span,key:k+'-'+x+'-'+y})
+   if(hits>=10&&Math.min(left,right)>110&&score>24)list.push({score,hits,leftHits,pass:n,MHz:j?900:200,t:x/(width-1),ns:time,v,span,key:k+'-'+x+'-'+y})
   }
  }
  let keep=[]
@@ -989,20 +992,26 @@ function candidates(j){
 }
 function suggestions(){
  const on=$('detect').checked;$('assistPanel').hidden=!on
- if(!on){lastIdeas='';ideas=[];$('detectNote').textContent='Optional · review both channels before accepting';return}
+ if(!on){$('reviewHit').textContent='';lastIdeas='';ideas=[];$('detectNote').textContent='Optional · review both channels before accepting';return}
  const pair=[candidates(0),candidates(1)]
  if(pair.includes(null)){ideas=[];lastIdeas='';$('results').replaceChildren();$('detectNote').textContent='Scanning current swath…';return}
  const max=+$('sense').value,T=+$('time').value
  const next=pair.flatMap(v=>v.filter(p=>p.ns<T&&p.score>=({2:55,4:38,7:24})[max]&&!dismissed.has(p.key)&&!picks.some(q=>q.pass===n&&q.MHz===p.MHz&&Math.abs(q.t-p.t)*D[n-1][0]<.5&&Math.abs(q.ns-p.ns)<3)).slice(0,max))
  const key=[n,T,lengthUnit,...next.map(p=>p.key)].join('/')
  if(key===lastIdeas)return
- lastIdeas=key;ideas=next
+ $('reviewHit').textContent='';lastIdeas=key;ideas=next
  $('detectNote').textContent=ideas.length+' to review · current swath only'
  const box=$('results');box.replaceChildren()
  for(let p of ideas){
   const row=document.createElement('span'),add=textEl('button','+ '+p.MHz+' MHz · '+lengthText(p.t*D[n-1][0])+' · '+p.ns+' ns'),hide=textEl('button','×')
   add.onclick=()=>accept(p);hide.setAttribute('aria-label','Dismiss '+add.textContent)
-  hide.onclick=()=>{dismissed.add(p.key);draw()};row.append(add,hide);box.append(row)
+  hide.onclick=()=>{dismissed.add(p.key);draw()};const inspect=textEl('button','Inspect')
+  inspect.onclick=()=>{
+   focus={pass:n,t:p.t,xy:pos(n,p.t)};cursor=null;syncTracks();draw()
+   $('reviewHit').textContent='Orange guide · '+lengthText(p.t*D[n-1][0])+' · '+p.MHz+' MHz · '+p.ns+' ns · flank matches L '+p.leftHits+'/8, R '+(p.hits-p.leftHits)+'/8. Sample counts describe shape only. Compare both profiles before accepting.'
+   $('reviewHit').scrollIntoView({block:'nearest'})
+  }
+  row.append(add,inspect,hide);box.append(row)
  }
 }
 function accept(p){
@@ -1039,13 +1048,37 @@ function channel(j,mode){
  if(!cache.has(key)){const im=new Image();im.onload=()=>{if(cache.has(key))draw()};im.src='data:image/png;base64,'+D[n-1][j+1][mode];cache.set(key,im);if(cache.size>8)cache.delete(cache.keys().next().value)}
  return cache.get(key)
 }
+function depthAxis(c,j,T){
+ const MHz=j?900:200,t=cursor?.t??(focus?.pass===n?focus.t:.5),r=calibration({pass:n,xy:pos(n,t)}),zero=r['z'+MHz]
+ const valid=Number.isFinite(zero)&&r.v>0&&r.v<.98358
+ c.save()
+ c.fillStyle='#edf6f5';c.fillRect(1184,34,110,270)
+ c.textAlign='center';c.fillStyle='#065953';c.font='bold 18px system-ui'
+ c.fillText('Est. '+lengthUnit,1239,24)
+ for(let i=0;i<=4;i++){
+  let time=T*i/4,y=34+270*i/4
+  c.fillRect(1184,y,10,2)
+  c.fillText(valid&&time>=zero?((time-zero)*r.v*factor()/2).toFixed(2):'—',1242,Math.max(50,Math.min(301,y+6)),94)
+ }
+ c.fillText(!valid?'Set zero':r.method==='Example only'?'Example':r.scope==='area'?'Area':r.scope==='pass'?'Swath':'Project',1241,331,100)
+ if(cursor?.MHz===MHz){
+  const y=34+270*cursor.ns/T
+  c.strokeStyle='#ffdb50';c.lineWidth=2;c.setLineDash([6,5]);c.beginPath();c.moveTo(75,y);c.lineTo(1193,y);c.stroke()
+  c.fillStyle='#074b50';c.fillRect(1184,y-13,110,26);c.fillStyle='#fff'
+  c.fillText(valid&&cursor.ns>=zero?((cursor.ns-zero)*r.v*factor()/2).toFixed(2):'—',1239,y+6,96)
+ }
+ c.restore()
+}
+
 function draw(){
 suggestions();let T=+$('time').value;
 for(let [j,id] of ['a','b'].entries()){
-let c=$(id).getContext('2d'),im=channel(j,+$('mode').value);c.clearRect(0,0,1200,345)
+const width=$('depth').checked?1300:1200
+if($(id).width!==width)$(id).width=width
+let c=$(id).getContext('2d'),im=channel(j,+$('mode').value);c.clearRect(0,0,width,345)
 if(im.naturalWidth){c.filter='contrast('+$('gain').value+'%)';c.imageSmoothingEnabled=$('smooth').checked;c.drawImage(im,0,0,im.width,T*4,75,34,1100,270);c.filter='none'}
 c.font='bold 19px system-ui';c.fillStyle='#16333d';c.fillText((j?900:200)+' MHz',75,24);c.textAlign='right';c.fillText('Distance from start ('+lengthUnit+')',1175,24)
-for(let i=0;i<=4;i++)c.fillText(i*T/4+' ns',69,45+65*i)
+for(let i=0;i<=4;i++)c.fillText(i*T/4+' ns',69,Math.min(301,Math.max(49,40+67.5*i)))
 c.textAlign='center';for(let i=0;i<=8;i++)c.fillText((D[n-1][0]*factor()*i/8).toFixed(1),75+1100*i/8,330)
 c.textAlign='left'
  if(focus?.pass===n){c.fillStyle='#ff922a';c.fillRect(74+1100*focus.t,34,3,270)}
@@ -1057,6 +1090,7 @@ if(cursor){c.fillStyle='#ffca3a';c.fillRect(75+1100*cursor.t,34,2,270)}
 for(let p of picks)if(p.pass===n&&p.ns<=T&&p.MHz===(j?900:200)){c.strokeStyle=chosen.has(p)?'#00f5ff':'#ffbf21';c.lineWidth=4;c.beginPath();c.arc(75+p.t*1100,34+p.ns/T*270,10,0,7);c.stroke()}
  if($('depth').checked&&$('curvesOn').checked)for(let r of rules)if(r.rms!=null&&r.source===n&&r.MHz===(j?900:200)&&calibration({pass:n,xy:pos(n,r.dots[0].x/D[n-1][0])})===r)traceFit(c,r,T)
  
+ if($('depth').checked)depthAxis(c,j,T)
 }map()}
 function refresh(){
 syncUnits()
@@ -1078,7 +1112,7 @@ D.forEach(([l],i)=>{let k=i+1,o=document.createElement('option'),b=document.crea
 $('prev').onclick=()=>step(-1);$('next').onclick=()=>step(1);$('pass').onchange=e=>visit(+e.target.value)
 for(let id of ['mode','time','gain','curvesOn'])$(id).oninput=draw
 for(let id of ['a','b']){
-let el=$(id);function read(e){let r=el.getBoundingClientRect(),t=((e.clientX-r.left)*1200/r.width-75)/1100,y=((e.clientY-r.top)*345/r.height-34)/270;if(t<0||t>1||y<0||y>1)return null
+let el=$(id);function read(e){let r=el.getBoundingClientRect(),t=((e.clientX-r.left)*el.width/r.width-75)/1100,y=((e.clientY-r.top)*345/r.height-34)/270;if(t<0||t>1||y<0||y>1)return null
 let ns=+(y*$('time').value).toFixed(2),ft=+(t*D[n-1][0]).toFixed(2);$('read').textContent=lengthText(t*D[n-1][0])+' from start · '+ns+' ns · '+(id==='a'?200:900)+' MHz'+labelDepth({pass:n,xy:pos(n,t),ns,MHz:id==='a'?200:900})+($('depth').checked?' · '+scopeTitle(calibration({pass:n,xy:pos(n,t)})):'')+(P.length?' · ~'+lengthText(gap(pos(n,t),P[ref]))+' to '+gps(ref):'')
 if(grid)$('read').textContent+=' · '+locationText(pos(n,t))
 return {pass:n,t,ft,ns,MHz:id==='a'?200:900,xy:R[n]?pos(n,t):null,group:$('group').value.replace(/[^a-z0-9 _-]/gi,'').trim()}}
@@ -1183,7 +1217,7 @@ function setTool(mode){
  $('trackHint').textContent=mode==='line'?'Pick or tap survey points in order. New radar picks join this draft. Tap tracks between points to switch.':mode==='track'?'Tap any track to inspect it, even under a pick. Orange marks the estimated position.':'Tap a track to inspect it. Tap dots to select. Use Swaths to reach tracks under dots.'
 }
 for(let b of $('mapModes').children)b.onclick=()=>setTool(b.dataset.tool)
-function syncTracks(){airReadout()
+function syncTracks(){airReadout();if(focus?.pass!==n)$('reviewHit').textContent=''
  const omitted=seed.skipped||[]
  $('count').textContent=(D.length-removed.size)+' of '+D.length+' swaths · '+(P.length+shots.length)+' field points'
  $('activeTrack').textContent=sw(n)+(focus?.pass===n?' · '+lengthText(focus.t*D[n-1][0])+' from start (approx.)':'')
