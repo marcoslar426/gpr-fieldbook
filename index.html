@@ -65,6 +65,8 @@ body #types{grid-template-columns:1fr 1fr}
 }
 </style><style>
 #list{max-height:290px;overflow:auto}
+#desk{margin:8px 0}#tabs13{gap:4px;flex-wrap:wrap}#tabs13 button{flex:auto;font-weight:600;font-size:14px}#deskPanel:not([hidden]){background:#f0f7f7;border:1px solid #c6dddd;border-radius:10px;padding:10px;margin-top:6px}#desk small{display:block;margin:5px 0}#desk input{width:80px}#issues,#paths13{max-height:215px;overflow:auto}#desk .item13{padding:6px 8px;background:white;margin:4px 0;border-left:5px solid #ef8927;border-radius:4px;font-size:14px}#desk .item13 button{font-size:13px;padding:5px;margin:2px}#strips{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}#strips button{min-width:0;padding:4px;font-size:13px}#strips canvas{width:100%;display:block}#lens13{position:fixed;pointer-events:none;z-index:99;width:min(340px,65vw);border:3px solid white;box-shadow:0 2px 14px #112a3c55;border-radius:9px}#lens13[hidden],#desk [hidden],#deskPanel[hidden]{display:none!important}#desk select{max-width:100%}#reviewLayer:not(:empty){display:block;background:#fff3de;padding:5px} @media(max-width:600px){#strips{grid-template-columns:1fr;max-height:300px;overflow:auto}#tabs13 button{font-size:13px}}
+
 #qRows{max-height:40vh;overflow:auto;margin:12px 0}#qRows>div{padding:8px;margin:4px;background:#eef5f6;font-size:14px}#qualityBox,#alignBox{width:min(92vw,620px)}#alignBox select{max-width:100%}#alignBox input{width:120px}#shiftStatus,#qKey{display:block}#stopCapture:not([hidden]){background:#ffde82;color:#172e39;width:100%}#stopCapture[hidden]{display:none}
 #list button[hidden],#assistPanel[hidden],#restoreBox[hidden]{display:none}
 #pickChoices{display:grid;gap:6px;max-height:55vh;overflow:auto}
@@ -140,8 +142,10 @@ body.largeMap main aside{max-height:none;position:static}
 <label>Survey folder<input type="file" id="folder" webkitdirectory multiple></label><label><input type="checkbox" id="skipBad" checked> Skip unreadable swaths and show a list for review</label><label>Project name<input id="projectName" placeholder="Indiana field test" maxlength="90"></label>
 <small>Processing stays on this device. Online USGS, USDA and Indiana imagery is optional and requests tiles for the area in view. A project copy contains locations, radar previews and picks. Share it only with intended recipients.</small>
 <p id="progress" role="status"></p><div class="row"><button id="cancel">Close</button><button id="build">Download HTML</button><button id="openNew" class="active">Create and open</button></div></dialog>
-<dialog id="lineDialog"><form id="lineForm"><h2 id="dialogTitle">Create line</h2><label>Line name<input id="newName" maxlength="64" required autocomplete="off"></label><strong>Possible utility</strong><div id="types"></div><small id="notice"></small><div class="row" style="justify-content:flex-end"><button type="button" id="deleteLine" style="color:#a02e25;margin-right:auto">Delete line</button><button type="button" id="cancelLine">Cancel</button><button class="active" id="commit">Create line</button></div></form></dialog><main><aside><section><h2>Survey map · north up</h2>
+<canvas id="lens13" width="480" height="240" hidden></canvas>
+<dialog id="lineDialog"><form id="lineForm"><h2 id="dialogTitle">Create line</h2><label>Line name<input id="newName" maxlength="64" required autocomplete="off"></label><strong>Possible utility</strong><label>Independent verification for the entire route<input id="evidence13" maxlength="150" placeholder="Leave blank if inferred. Enter source and date if verified."></label><div id="types"></div><small id="notice"></small><div class="row" style="justify-content:flex-end"><button type="button" id="deleteLine" style="color:#a02e25;margin-right:auto">Delete line</button><button type="button" id="cancelLine">Cancel</button><button class="active" id="commit">Create line</button></div></form></dialog><main><aside><section><h2>Survey map · north up</h2>
 <div class="row" id="tieBox"><select id="tie" aria-label="Find a survey feature"></select><button id="locateTie">Locate</button><button id="addTie">Select</button></div><div class="row" id="refs"></div><small>◎ GPS · 🟧 Survey feature · ● Pick. Tap a track to open its profile or points in order to draw a line.</small>
+<small id="reviewLayer"></small>
 <div class="row compact"><button id="gpsReview">GPS review</button><button id="align">Align</button><label><input type="checkbox" checked id="qcColors"> GPS colors</label><label><input type="checkbox" id="fixedOnly"> RTK only · map tracks</label><label><input type="checkbox" id="showShots" checked> Features</label></div>
 <div class="row compact" style="flex-wrap:wrap;gap:6px"><button id="airMove" aria-pressed="false">Adjust aerial</button><button id="airZero">Reset aerial</button><small id="airRead"></small></div><small id="qKey"><b style="color:#008c75">● Fixed</b> · 🟡 Float · 🟠 Other · 🔴 No fix · <b style="color:#b53996">● Mixed</b> · 🟣 Unverified</small><small id="shiftStatus"></small><button id="stopCapture" hidden></button>
 
@@ -153,12 +157,24 @@ body.largeMap main aside{max-height:none;position:static}
 <small id="credit"></small><small>Online maps request the viewed area from the imagery provider.</small><h2 style="margin-top:12px">Utility lines</h2><small>Choose a line to edit it. Use Extend to resume drawing from its last point.</small> <div class="row" id="lineList"></div><small class="gridBadge"></small><div id="gap" class="signal"></div><small id="ll"></small></section>
 <section><h2>Swath length · <span class="u"></span></h2><div id="list"></div></section></aside>
 <div><section><h2>Radar profiles</h2>
+<div id="desk">
+<div class="row compact" id="tabs13"><button data-pane="normal">Profiles</button><button data-pane="compare">Compare</button><button data-pane="quality">Signal check</button><button data-pane="trace">Trace</button><button data-pane="slice">Depth slice</button></div>
+<div id="deskPanel" hidden>
+<div id="compare13" hidden><div class="row compact"><select id="compareMode"><option value="near">Nearby swaths</option><option value="split">Processing pair</option></select><select id="band13"><option value="0">200 MHz</option><option value="1">900 MHz</option></select><button id="pin13">Set center on profile</button></div><small>Use Set center or Inspect to move the comparison. Orange marks the nearest station on each pass. Arrows show recorded direction relative to the first profile.</small><div id="strips"></div></div>
+<div id="quality13" hidden><div class="row compact"><button id="scan13">Check all active swaths</button><label>Maximum spacing <input id="spacing13" type="number" min=".1" step=".5" value="5"> <span class="u"></span></label><label><input type="checkbox" id="soft13" style="width:auto"> Include visual changes</label><button id="csv13">Flag log</button></div>
+<small>Orange bands mark raw warnings. Optional visual changes include abrupt jumps and weak late returns. Pink tracks lack continuous RTK fixed status. Hatched cells inside the scan outline are farther than half your spacing from a path. Check obstructions and the actual survey boundary.</small><div id="scanInfo" role="status"></div><div id="issues"></div>
+<details><summary>How to check a warning</summary>Compare the retained and removed views. Vertical changes may reflect acquisition problems or a real edge. Weak late returns can reflect attenuation. Repeated or clipped samples warrant a raw trace check. Flat bands can be layers. Overlapping returns can hide separate targets. Rescan across the feature in a different direction. No flag does not establish clear ground.</details></div>
+<div id="trace13" hidden><div class="row compact"><button id="seek13">Find continuations</button><button id="finish13">Finish draft</button><button id="reset13">Show rejected</button></div>
+<small>Select a pick or survey feature. Two points set a direction. Inspect a suggestion, add it to the draft, or reject it. To adjust a candidate choose Modify and click its actual apex. Draft connections are estimates.</small><div id="paths13"></div></div>
+<div id="slice13" hidden><div class="row compact">Estimated depth <input aria-label="Minimum depth" id="low13" type="number" min="0" step=".1" value="0"> to <input aria-label="Maximum depth" id="high13" type="number" min="0" step=".1" value="5"> <span class="u"></span><button id="apply13">Apply</button></div><small id="sliceInfo"></small><small>Filters saved observations in the workspace. Routes are hidden while slicing. Exports retain all active observations.</small></div>
+</div></div>
+
 <div class="row"><button id="prev">←</button><select id="pass"></select><button id="next">→</button><strong id="status"></strong></div>
 <div class="row compact"><button id="prior">Previous view</button><button id="exclude">Remove swath</button><button id="restoreBtn" hidden>Removed</button><label><input id="chain" type="checkbox"> Add new picks to line</label><button id="doneLine">Finish line</button></div>
 <div class="nextCross" id="nextCross"></div>
 <p id="hint" class="warn"></p>
 <div class="row"><select id="mode"><option value="1">Background removed</option><option value="0">Background retained</option></select><select id="time"><option>36</option><option selected>72</option><option>128</option></select> ns window <label>Contrast <input style="width:95px;vertical-align:middle" type="range" id="gain" min="40" max="230" value="100"></label></div>
-<div class="row"><label><input type="checkbox" id="smooth" checked> Smooth image</label><label><input type="checkbox" id="depth"> Show depth &amp; right scale (<span class="u"></span>)</label><button class="active" id="calibrate">Calibrate depth</button><button id="calTip">Depth guide</button><label><input type="checkbox" id="curvesOn" checked> Fitted curves</label></div>
+<div class="row"><label><input type="checkbox" id="smooth" checked> Smooth image</label><label><input type="checkbox" id="magnify13"> Magnifier</label><label><input type="checkbox" id="depth"> Show depth &amp; right scale (<span class="u"></span>)</label><button class="active" id="calibrate">Calibrate depth</button><button id="calTip">Depth guide</button><label><input type="checkbox" id="curvesOn" checked> Fitted curves</label></div>
 <style>
 #calBox{width:min(1050px,97vw);padding:20px}#calBox h2{font-size:22px}#calBox input[type=number]{width:105px;margin:0}#calBox .row{gap:12px}#calBox .band{background:#eff6f6;padding:10px;border-radius:8px;margin:8px 0}#calBox canvas{touch-action:manipulation}#region{width:min(290px,100%);margin:auto}#calBox [hidden],#guideBox [hidden]{display:none}#calBox .row label{font-weight:600;font-size:14px}#calBox summary{padding:4px}#calMsg{font-weight:600;color:#12645c}#calList{max-height:170px;overflow:auto}#calList div{padding:5px;border-bottom:1px solid #e0ebee}#calList button{margin-right:7px}#calInfo{padding:4px 0;color:#285157;font-size:13px}#calTab,#readTab{flex:1}#pickChoices{max-height:190px;overflow:auto}#pickChoices button{margin:4px}#unitPref{display:block;margin:4px 0 12px;width:100%}#scopeName{width:180px;margin:0}#exampleRange{width:100%;accent-color:#007768}#calLearn{padding:16px;background:#f0f7f6;border-radius:12px;margin:10px 0}
 </style>
@@ -186,7 +202,7 @@ body.largeMap main aside{max-height:none;position:static}
 
 <div class="row"><label><input type="checkbox" id="detect"> Suggest hyperbolas</label><small id="detectNote">Optional · review both channels before accepting</small></div>
 <div id="assistPanel" hidden><div class="row compact"><label>Sensitivity <select id="sense"><option value="2">Low</option><option value="4" selected>Medium</option><option value="7">High</option></select></label><button id="resetIdeas">Reset dismissed</button></div>
-<small>Pink curves are unverified shape matches. Tap a curve or + to add a pick. × dismisses it. Only saved picks export.</small><div id="results"></div></div>
+<small>Both = within 0.6 ft and 4 ns after channel zeros. Pink curves are unverified shape matches. Tap a curve or + to add a pick. × dismisses it. Only saved picks export.</small><div id="results"></div></div>
 <div id="read" class="signal">Hover to read distance and time. Click a reflection to mark it.</div>
 <button class="phoneOnly enlarge" aria-pressed="false">Enlarge profile</button><small id="reviewHit" role="status" style="display:block;color:#895007"></small><details style="margin:5px 0"><summary>Reading the profiles and static gaps</summary>
 <p><b>Time on the left, estimated depth on the right.</b> Turn on Show depth. The scale uses the calibration at the cursor, selected crossing or profile center, in that order. A dash means the time is before zero or calibration is unavailable. Example values are unverified. Check known cover before estimating depth.</p>
@@ -410,6 +426,31 @@ function downloadProject(obj,json=false){
 }
 $('new').onclick=()=>$('importer').showModal()
 $('cancel').onclick=()=>$('importer').close()
+function rawChecks(raw,idx,count){
+ let flags=[],steps=[],last=[],same=0
+ const dist=i=>idx.getFloat64(76+i*20,true)
+ for(let i=1;i<count;i++)steps.push(dist(i)-dist(i-1))
+ let valid=steps.filter(v=>v>0).sort((a,b)=>a-b),typ=valid[Math.floor(valid.length/2)]
+ for(let i=0;i<count;i++){
+  let flat=true,clip=0,repeat=i>0
+  for(let h=64;h<576;h++){
+   let k=36+1152*i+h*2,v=raw.getInt16(k,true)
+   if(h>64&&v!==last[h-1])flat=false
+   if(last[h]!==v)repeat=false
+   last[h]=v;if(Math.abs(v)>=32760)clip++
+  }
+  same=repeat?same+1:0
+  let why=flat?'Flat trace':same>=2?'Repeated traces':clip>102?'Clipped high gain':steps[i-1]>typ*2.5?'Distance gap':steps[i-1]<0?'Distance reversal':''
+  if(why)flagRun(flags,i,count,why)
+ }
+ return flags
+}
+function flagRun(array,i,count,why){
+ let a=Math.max(0,(i-.5)/(count-1)),b=Math.min(1,(i+.5)/(count-1)),p=array.at(-1)
+ if(p&&p.why===why&&a<=p.b+.000001)p.b=b
+ else array.push({a,b,why})
+}
+
 let openDirect=false
 $('openNew').onclick=()=>{if(!$('build').disabled&&(!seed.D||confirm('Leave the current project? Save edits first.'))){openDirect=true;$('build').click();openDirect=false}}
 $('folder').onchange=()=>{$('projectName').value=$('folder').files[0]?.webkitRelativePath.split('/')[0]||''}
@@ -497,7 +538,7 @@ async function parseProject(){
  let keys=[...files.keys()].filter(k=>/\.(path|swath)$/.test(k)).map(k=>k.replace(/\.swath$/,'.path')).filter((k,i,a)=>a.indexOf(k)===i).sort((a,b)=>a.localeCompare(b,'en',{numeric:true}))
  if(!keys.length)throw Error('Select the survey folder containing Swath files.')
  if(new Set(keys.map(k=>k.slice(0,k.lastIndexOf('/')))).size>1)throw Error('Select one Survey subfolder at a time.')
- let skipped=[],D=[],tracks=[],curves=[],origin,scale,labels=[],quality=[]
+ let rawFlags=[],skipped=[],D=[],tracks=[],curves=[],origin,scale,labels=[],quality=[]
  const read=async k=>{if(!files.has(k))throw Error('Missing '+k);return new DataView(await files.get(k).arrayBuffer())}
  for(let [number,k] of keys.entries()){let oldOrigin=origin,oldScale=scale;try{
  $('progress').textContent='Reading '+(number+1)+' of '+keys.length
@@ -506,6 +547,7 @@ async function parseProject(){
  let v=await read(k),track=[],s=k.slice(0,-5),label=s.split('/').pop()
  if((v.byteLength-100)%36)throw Error('Unsupported path format on '+label)
  for(let i=100;i<v.byteLength;i+=36){
+
  let x=v.getFloat64(i+12,true),y=v.getFloat64(i+20,true)
  if(!Number.isFinite(x+y)||Math.abs(x)>20037509||Math.abs(y)>20037509||Math.abs(y)<1000)throw Error('Expected a GPS-enabled Web Mercator path on '+label)
  let lon=x/6378137*180/Math.PI,lat=Math.atan(Math.sinh(y/6378137))*180/Math.PI
@@ -518,21 +560,23 @@ async function parseProject(){
  if(dx*dx+dy*dy<.01)throw Error('Stationary track on '+label)
  for(let [x,y] of track){let t=((x-a)*dx+(y-b)*dy)/(dx*dx+dy*dy);if(t>curve.at(-1)[0])curve.push([t,x,y])}
  curve.at(-1)[0]=1
- let row=[],last=-Infinity
+ let rawPair=[],row=[],last=-Infinity
  for(let j of [1,2]){
  let key=s+'_array0'+j,idx=await read(key+'.index'),raw=await read(key+'.data'),count=(raw.byteLength-36)/1152
  if(!Number.isInteger(count)||count<2||count>16000||idx.byteLength!==64+20*count||idx.getInt32(40,true)!==[200,900][j-1]||idx.getInt32(48,true)!==576||Math.abs(idx.getFloat32(56,true)-2.5e-10)>1e-15)throw Error('Unsupported DS4000 channel or trace count on '+label)
  for(let i=0;i<36;i++)if(raw.getUint8(i)!==idx.getUint8(i)||v.getUint8(i)!==idx.getUint8(i))throw Error('File identifiers differ on '+label)
  if(j===1){let l=+((idx.getFloat64(idx.byteLength-8,true)-idx.getFloat64(76,true))/.3048).toFixed(2);if(!(l>0&&l<100000))throw Error('Invalid length on '+label);row.push(l)}
   last=Math.max(last,Number(idx.getBigInt64(idx.byteLength-16,true)))
+ rawPair.push(rawChecks(raw,idx,count))
  row.push(preview(raw,count))
  }
   quality.push(await assess(files,s,v,last))
+ rawFlags.push(rawPair)
  D.push(row);curves.push(curve);tracks.push(track);labels.push(label)
  }catch(e){if(!$('skipBad').checked)throw e;origin=oldOrigin;scale=oldScale;skipped.push(k.split('/').pop()+' · '+e.message)}}
  if(!D.length)throw Error('No readable swaths. '+skipped.slice(0,3).join(' / '))
 
- let obj={quality,name:$('projectName').value.trim()||'Field survey',skipped,D,curves,tracks,labels,origin,scale,P:[],refs:D.map(()=>[])}
+ let obj={rawFlags,quality,name:$('projectName').value.trim()||'Field survey',skipped,D,curves,tracks,labels,origin,scale,P:[],refs:D.map(()=>[])}
  let exclude=await reviewGPS(obj,true)
  if(!exclude)throw Error('Import cancelled')
  return {...obj,removed:exclude,parked:Object.fromEntries(exclude.map(k=>[k,[]])),n:D.findIndex((_,i)=>!exclude.includes(i+1))+1}
@@ -603,7 +647,7 @@ function labelDepth(p,full=false){
 }
 function syncUnits(){
  document.querySelectorAll('.u').forEach(e=>e.textContent=lengthUnit)
- D.forEach(([l],i)=>{$('pass').options[i].textContent='Swath '+String(i+1).padStart(3,'0')+' · '+lengthText(l);$('list').children[i].lastChild.textContent=(l*factor()).toFixed(2)})
+ D.forEach(([l],i)=>{$('pass').options[i].textContent=(seed.labels?.[i]||'Swath '+String(i+1).padStart(3,'0'))+' · '+lengthText(l);$('list').children[i].lastChild.textContent=(l*factor()).toFixed(2)})
  $('settings').hidden=!$('depth').checked
  $('calInfo').textContent=description(calibration({pass:n}))+(rules.some(r=>r.scope==='area')?' · Area overrides active. Hover to check each position.':'')
 }
@@ -937,27 +981,28 @@ if(!printing&&focus?.pass===n){dot(focus.xy,'#112b40',15);dot(focus.xy,'#ffad38'
 dot(tracks[n-1][0],'#143742',9)}}
 c.lineJoin='round';c.lineCap='round'
 function route(v,col){let path=v.map(q=>q.xy);line(path,'#182932',12);line(path,col,8)}
-for(let [,v] of groups())route(v,color(v[0]))
-if(!printing&&chosen.size>1){c.setLineDash([14,10]);route([...chosen],'#00eaff');c.setLineDash([])}
+reviewMap(c)
+if(printing||!range13)for(let [,v] of groups()){c.save();if(!evidence13(v))c.setLineDash([18,10]);route(v,color(v[0]));c.restore()}
+if(!printing&&!range13&&chosen.size>1){c.setLineDash([14,10]);route([...chosen],'#00eaff');c.setLineDash([])}
 c.font='bold 22px system-ui';c.lineWidth=5;c.strokeStyle='white'
 P.forEach((a,i)=>{let [x,y]=xy(a);dot(a,'white',15);dot(a,'#25425b',12);dot(a,i===ref?'#ffbf47':'white',5);c.fillStyle='#163348';let tx=x+(i?18:-105);c.strokeText(gps(i),tx,y+7);c.fillText(gps(i),tx,y+7)})
 scaleBar(c)
 if(printing||$('showShots').checked)for(let p of shots){const [x,y]=xy(p.xy);c.fillStyle='#cc510c';c.fillRect(x-5,y-5,10,10);c.lineWidth=4;c.strokeStyle='white';if(shots.length>25&&zoom<22)continue;let label=p.name.slice(0,18);let tx=x+15;if(tx+c.measureText(label).width>678)tx=x-15-c.measureText(label).width;c.strokeText(label,tx,y+7);c.fillText(label,tx,y+7)}
-for(let p of picks){dot(p.xy,'white',11);dot(p.xy,p.group?color(p):'#873bb5',8)}
+for(let p of picks.filter(depthOK)){dot(p.xy,'white',11);dot(p.xy,p.group?color(p):'#873bb5',8)}
 c.textAlign='center';c.font='bold 18px system-ui'
 let order=0
-if(!printing)for(let p of chosen){dot(p.xy,'#092e39',17);dot(p.xy,'#50efff',14);let [x,y]=xy(p.xy);c.fillStyle='#092e39';c.fillText(++order,x,y+6)}
+if(!printing)for(let p of chosen){if(p.pass&&!depthOK(p))continue;dot(p.xy,'#092e39',17);dot(p.xy,'#50efff',14);let [x,y]=xy(p.xy);c.fillStyle='#092e39';c.fillText(++order,x,y+6)}
 c.textAlign='left'
 if(!printing&&visible(n)&&cursor){dot(cursor.xy,'#193443',11);dot(cursor.xy,'#ffdc39',7)}
 }
 // Match the same signed band on both flanks against neighboring bands and a flat alternative.
 const matches=new Map()
 let lastIdeas='',ideas=[]
-function candidates(j){
- const im=channel(j,1),k=n+'-'+j
+function candidates(j,pass=n,loaded=null){
+ const im=loaded||channel(j,1),k=pass+'-'+j
  if(!im.naturalWidth)return null
  if(matches.has(k))return matches.get(k)
- const len=D[n-1][0],width=Math.min(im.width,1800),cv=document.createElement('canvas')
+ const len=D[pass-1][0],width=Math.min(im.width,1800),cv=document.createElement('canvas')
  cv.width=width;cv.height=512
  const ctx=cv.getContext('2d');ctx.drawImage(im,0,0,width,512)
  const px=ctx.getImageData(0,0,width,512).data
@@ -980,7 +1025,7 @@ function candidates(j){
     leftHits+=Number(l>16);hits+=Number(l>16)+Number(r>16)
    }
    const score=(left+right)/16+.3*Math.min(left,right)/8-Math.max(0,flat/16)*.7
-   if(hits>=10&&Math.min(left,right)>110&&score>24)list.push({score,hits,leftHits,pass:n,MHz:j?900:200,t:x/(width-1),ns:time,v,span,key:k+'-'+x+'-'+y})
+   if(hits>=10&&Math.min(left,right)>110&&score>24)list.push({score,hits,leftHits,pass,MHz:j?900:200,t:x/(width-1),ns:time,v,span,key:k+'-'+x+'-'+y})
   }
  }
  let keep=[]
@@ -1003,11 +1048,11 @@ function suggestions(){
  $('detectNote').textContent=ideas.length+' to review · current swath only'
  const box=$('results');box.replaceChildren()
  for(let p of ideas){
-  const row=document.createElement('span'),add=textEl('button','+ '+p.MHz+' MHz · '+lengthText(p.t*D[n-1][0])+' · '+p.ns+' ns'),hide=textEl('button','×')
+  const row=document.createElement('span'),add=textEl('button','+ '+(cross13(p,pair[p.MHz===200?1:0])?'Both · ':'')+p.MHz+' MHz · '+lengthText(p.t*D[n-1][0])+' · '+p.ns+' ns'),hide=textEl('button','×')
   add.onclick=()=>accept(p);hide.setAttribute('aria-label','Dismiss '+add.textContent)
   hide.onclick=()=>{dismissed.add(p.key);draw()};const inspect=textEl('button','Inspect')
   inspect.onclick=()=>{
-   focus={pass:n,t:p.t,xy:pos(n,p.t)};cursor=null;syncTracks();draw()
+   focus={pass:n,t:p.t,xy:pos(n,p.t)};cursor=null;syncTracks();updateDesk();draw()
    $('reviewHit').textContent='Orange guide · '+lengthText(p.t*D[n-1][0])+' · '+p.MHz+' MHz · '+p.ns+' ns · flank matches L '+p.leftHits+'/8, R '+(p.hits-p.leftHits)+'/8. Sample counts describe shape only. Compare both profiles before accepting.'
    $('reviewHit').scrollIntoView({block:'nearest'})
   }
@@ -1087,10 +1132,15 @@ refs[n-1].forEach(([d,t,b],i)=>{if(b>2)return
 let x=75+1100*t;c.fillStyle=i===ref?'#ff6900':'#ffad38';for(let y=34;y<302;y+=13)c.fillRect(x-2,y,4,8)
 c.fillRect(Math.min(x+3,1065),40,105,28);c.fillStyle='#102e39';c.fillText(gps(i),Math.min(x+10,1072),61)})
 if(cursor){c.fillStyle='#ffca3a';c.fillRect(75+1100*cursor.t,34,2,270)}
-for(let p of picks)if(p.pass===n&&p.ns<=T&&p.MHz===(j?900:200)){c.strokeStyle=chosen.has(p)?'#00f5ff':'#ffbf21';c.lineWidth=4;c.beginPath();c.arc(75+p.t*1100,34+p.ns/T*270,10,0,7);c.stroke()}
+for(let p of picks)if(depthOK(p)&&p.pass===n&&p.ns<=T&&p.MHz===(j?900:200)){c.strokeStyle=chosen.has(p)?'#00f5ff':'#ffbf21';c.lineWidth=4;c.beginPath();c.arc(75+p.t*1100,34+p.ns/T*270,10,0,7);c.stroke()}
  if($('depth').checked&&$('curvesOn').checked)for(let r of rules)if(r.rms!=null&&r.source===n&&r.MHz===(j?900:200)&&calibration({pass:n,xy:pos(n,r.dots[0].x/D[n-1][0])})===r)traceFit(c,r,T)
  
  if($('depth').checked)depthAxis(c,j,T)
+ if(pane==='quality'){
+ c.save();c.fillStyle='#ff850052';c.strokeStyle='#ff9700'
+ for(let f of showFlags(n))if(f.j===j){let x=75+1100*f.a,w=Math.max(4,(f.b-f.a)*1100);c.fillRect(x,34,w,270);c.strokeRect(x,34,w,270)}
+ c.restore()
+ }
 }map()}
 function refresh(){
 syncUnits()
@@ -1107,6 +1157,7 @@ $('hint').textContent+='  Orange guides show approximate positions only.'
 for(let el of $('list').children)el.className=el.value==n?'active':''
 $('notes').textContent=picks.length+' observations · '+picks.filter(p=>p.xy).length+' mapped · '+groups().length+' possible alignments'
 renderNotebook()
+updateDesk()
 draw()}
 D.forEach(([l],i)=>{let k=i+1,o=document.createElement('option'),b=document.createElement('button');o.value=b.value=k;o.textContent=(seed.labels?.[i]||'Swath '+String(k).padStart(3,'0'))+' · '+l+' ft';$('pass').append(o);b.innerHTML='<b>'+String(k).padStart(3,'0')+'</b>'+l;b.querySelector('b').textContent=seed.labels?.[i]||String(k).padStart(3,'0');b.title=gpsInfo(seed,k).label;b.onclick=()=>{visit(k)};$('list').append(b)})
 $('prev').onclick=()=>step(-1);$('next').onclick=()=>step(1);$('pass').onchange=e=>visit(+e.target.value)
@@ -1116,7 +1167,7 @@ let el=$(id);function read(e){let r=el.getBoundingClientRect(),t=((e.clientX-r.l
 let ns=+(y*$('time').value).toFixed(2),ft=+(t*D[n-1][0]).toFixed(2);$('read').textContent=lengthText(t*D[n-1][0])+' from start · '+ns+' ns · '+(id==='a'?200:900)+' MHz'+labelDepth({pass:n,xy:pos(n,t),ns,MHz:id==='a'?200:900})+($('depth').checked?' · '+scopeTitle(calibration({pass:n,xy:pos(n,t)})):'')+(P.length?' · ~'+lengthText(gap(pos(n,t),P[ref]))+' to '+gps(ref):'')
 if(grid)$('read').textContent+=' · '+locationText(pos(n,t))
 return {pass:n,t,ft,ns,MHz:id==='a'?200:900,xy:R[n]?pos(n,t):null,group:$('group').value.replace(/[^a-z0-9 _-]/gi,'').trim()}}
-el.onpointermove=e=>{cursor=read(e);draw()};el.onpointerleave=()=>{cursor=null;draw()};el.onclick=e=>{let p=read(e);if(p&&!takeNear(p)){addPick(p)}}}
+el.onpointermove=e=>{cursor=read(e);draw();lens13(el,e)};el.onpointerleave=()=>{$('lens13').hidden=true;cursor=null;draw()};el.onclick=e=>{let p=read(e);if(p&&range13){$('sliceInfo').textContent='Switch to Profiles to add picks.';return}if(p&&!profileAction(p)&&!takeNear(p)){addPick(p)}}}
 const chosen=new Set(),edits=[]
 let serial=nodes().reduce((v,p)=>Math.max(v,p.seq||0),0)
 function ordered(){return [...picks].sort((a,b)=>a.seq-b.seq)}
@@ -1126,7 +1177,10 @@ function checkpoint(){
 }
 function finishEdit(){chosen.clear();refresh()}
 function togglePick(p){if(chosen.has(p))chosen.delete(p);else chosen.add(p);renderNotebook();draw()}
+function stamp13(v){return JSON.stringify(v.map(p=>[p.name||p.uid,p.xy,p.group,p.utility]))}
+function evidence13(v){return v.length>1&&v[0].proof&&v.every(p=>p.proof===v[0].proof&&p.signature===stamp13(v))?v[0].proof:''}
 function renderNotebook(){
+ if(pane==='trace')updateDesk()
  nextOptions();$('doneLine').disabled=chosen.size<2;$('doneLine').textContent='Finish line ('+chosen.size+')';$('mapMsg').textContent=chosen.size+' selected'
  $('routeOrder').textContent=[...chosen].map(nodeName).join(' → ')
  $('finish').disabled=chosen.size<2
@@ -1183,6 +1237,7 @@ function openLine(v=null){
  $('commit').textContent=v?'Save changes':'Create line'
  $('lineForm').elements.utility.value=v?kind(v[0]):continuing?kind(start):'Unknown'
  $('notice').textContent=!v&&!continuing&&[...chosen].some(p=>p.group)?'These points will move from their current lines. Undo last edit restores them.':'Utility types are interpretations only.'
+ $('evidence13').value=v?evidence13(v):''
  $('lineDialog').showModal();$('newName').select()
 }
 $('deleteLine').onclick=()=>{
@@ -1199,6 +1254,7 @@ $('lineForm').onsubmit=e=>{
  if(nodes().some(p=>p.group===name&&!(editing||[...chosen]).includes(p))){$('notice').textContent='That name is in use. Choose another or append using Link selected below.';return}
  checkpoint()
  for(let p of editing||chosen){p.group=name;p.utility=utility;if(!editing)p.seq=++serial}
+ const members=[...(editing||chosen)],proof=$('evidence13').value.trim(),signature=stamp13(members);for(let p of members)Object.assign(p,{proof,signature})
  $('lineDialog').close();finishEdit()
 }
 function visit(k,t=null){
@@ -1276,7 +1332,7 @@ $('map').onclick=e=>{
  const r=M.getBoundingClientRect(),box=$('pickChoices');box.replaceChildren()
  let options=[]
  if(tool!=='track'){
-  let hits=nodes().filter(p=>$('showShots').checked||!shots.includes(p)).map(p=>{const [x,y]=screenPt(p.xy);return [Math.hypot(x*r.width/680+r.left-e.clientX,y*r.height/820+r.top-e.clientY),p]}).sort((a,b)=>a[0]-b[0])
+  let hits=nodes().filter(p=>(!p.pass||depthOK(p))&&($('showShots').checked||!shots.includes(p))).map(p=>{const [x,y]=screenPt(p.xy);return [Math.hypot(x*r.width/680+r.left-e.clientX,y*r.height/820+r.top-e.clientY),p]}).sort((a,b)=>a[0]-b[0])
   for(let [d,p] of hits){
    if(d>14||d>hits[0][0]+4)break
    options.push([(chosen.has(p)?'Deselect ':'Select ')+nodeName(p)+(p.pass?' · '+sw(p.pass)+' · '+p.MHz+' MHz · '+p.ns+' ns':' · '+p.type),()=>togglePick(p)])
@@ -1383,7 +1439,7 @@ function earthKML(useScenario=false){
  for(let [g,v] of groups()){
  let col=color(v[0]).slice(1),id='u'+col
  if(!xml.includes('id="'+id+'"'))xml+='<Style id="'+id+'"><LineStyle><color>ff'+col.match(/../g).reverse().join('')+'</color><width>5</width></LineStyle></Style>'
- xml+=item(g+' | '+kind(v[0]),'Unverified interpretation. Vertices: '+v.map(nodeName).join(' → '),id,v.map(p=>geo(p.xy)))
+ xml+=item(g+' | '+kind(v[0]),(evidence13(v)?'Reported verification '+evidence13(v):'Unverified interpretation')+' · Vertices '+v.map(nodeName).join(' → '),id,v.map(p=>geo(p.xy)))
  }
  return xml+'</Document></kml>'
 }
@@ -1422,7 +1478,7 @@ function shapes(which){
  let features=[]
  const add=(type,coordinates,properties)=>features.push({type:'Feature',geometry:{type,coordinates},properties})
  if(['points','all'].includes(which))for(let {xy,...p} of points())add('Point',geo(xy),{name:p.name,type:p.type,source:p.source,group:p.group||'',review:p.review||'',pass:p.pass||null,ft:p.ft??null,ns:p.ns??null,MHz:p.MHz??null,est_depth_ft:p.est_depth_ft??null,velocity_ft_ns:p.velocity_ft_ns??null,time_zero_ns:p.time_zero_ns??null,depth:p.est_depth??null,depth_unit:lengthUnit,calibration:p.calibration||""})
- if(['lines','all'].includes(which))for(let [group,g] of groups())add('LineString',g.map(p=>geo(p.xy)),{group,utility:kind(g[0]),stroke:color(g[0]),status:'Unverified',vertices:g.map(nodeName).join(' → '),review:'Interpreted by user',passes:g.filter(p=>p.pass).map(p=>p.pass).join(','),depths:g.map(p=>nodeName(p)+labelDepth(p,true)).join(' / ')})
+ if(['lines','all'].includes(which))for(let [group,g] of groups())add('LineString',g.map(p=>geo(p.xy)),{group,utility:kind(g[0]),stroke:color(g[0]),status:evidence13(g)?'User-reported verification':'Unverified',evidence:evidence13(g),vertices:g.map(nodeName).join(' → '),review:'Interpreted by user',passes:g.filter(p=>p.pass).map(p=>p.pass).join(','),depths:g.map(p=>nodeName(p)+labelDepth(p,true)).join(' / ')})
  if(which==='tracks')tracks.forEach((v,i)=>active(i+1)&&add('LineString',v.map(geo),{swath:i+1,name:seed.labels?.[i]||'Swath '+(i+1),gps_quality:gpsInfo(seed,i+1).label,shift_e_ft:total(i+1)[0],shift_n_ft:total(i+1)[1],length_ft:D[i][0]}))
  if(!features.length)return alert('No matching features yet.')
  save(JSON.stringify({type:'FeatureCollection',features}),which+'.geojson')
@@ -1445,7 +1501,7 @@ refreshGrid()
  function label([x,y],name){put(0,'TEXT',8,'LABELS',10,x+.2*size,20,y+.2*size,30,0,40,.35*size,1,name.replace(/[^ -~]/g,'_'))}
  if($('includeTracks').checked)for(let v of activeTracks())path(v.map(gridXY),'TRACKS')
  for(let p of points()){let xy=gridXY(p.xy);put(0,'POINT',8,p.source==='Estimated'?'PICKS':lay(p.type),10,xy[0],20,xy[1],30,0);label(xy,p.name)}
- for(let [name,g] of groups()){let v=g.map(p=>gridXY(p.xy));path(v,lay(kind(g[0])));label([v[0][0],v[0][1]+.55*size],name)}
+ for(let [name,g] of groups()){let v=g.map(p=>gridXY(p.xy));path(v,lay(kind(g[0])));label([v[0][0],v[0][1]+.55*size],name+(evidence13(g)?' [reported verified]':' [inferred]'))}
  put(0,'ENDSEC',0,'EOF');save(lines.join('\r\n')+'\r\n','Survey-'+safeTag()+'.dxf')
 }
 
@@ -1491,7 +1547,7 @@ $('printNow').onclick=async()=>{
  add('p',$('methods').value||'No additional collection notes provided.')
  add('p',$('findings').value||'Classifications reflect reviewer assignments. Unlinked picks remain separate observations.')
  table(['Possible utility','Lines','Line names'],counts.map(([k,v])=>[k,v.length,v.map(([name])=>name).join(', ')||'—']))
- if(gs.length)table(['Line','Class','Points in order','Approx. length'],gs.map(([name,g])=>[name,kind(g[0]),g.map(nodeName).join(' → '),lengthText(g.slice(1).reduce((s,p,i)=>s+gap(p.xy,g[i].xy),0))]))
+ if(gs.length)table(['Line','Class','Points in order','Verification','Approx. length'],gs.map(([name,g])=>[name,kind(g[0]),g.map(nodeName).join(' → '),evidence13(g)||'Inferred',lengthText(g.slice(1).reduce((s,p,i)=>s+gap(p.xy,g[i].xy),0))]))
  add('h2','Positioning and limitations')
  add('p','Positions use forward progress along each recorded GNSS track. Reversals, signal loss, time alignment and antenna offsets can shift picks. Strong reflections may come from rocks or layer edges. A missed reflection cannot rule out a utility. Verify with independent methods.')
  if($('depth').checked){add('p','Estimated depth = (time minus channel zero) × velocity / 2. Zeros listed for 200 / 900 MHz. No antenna separation correction. Verify calibration.')
@@ -1509,8 +1565,265 @@ $('backEdit').onclick=()=>$('undo').click()
  $('backup').onclick=$('transfer').onclick=e=>{
  const settings={}
  for(let id of ['curvesOn','time','gain','mode','depth','smooth'])settings[id]=$(id).type==='checkbox'?$(id).checked:$(id).value
- downloadProject({...seed,shifts,removed:[...removed],parked,dismissed:[...dismissed],gridID,anchors,calibrations:rules,legacyDepth:fallback,picks,n,settings,shots,report:readValues(reportKeys),prefs:readValues(prefKeys)},e.currentTarget.id==='transfer')
+ downloadProject({...seed,ignore13:[...ignored],shifts,removed:[...removed],parked,dismissed:[...dismissed],gridID,anchors,calibrations:rules,legacyDepth:fallback,picks,n,settings,shots,report:readValues(reportKeys),prefs:readValues(prefKeys)},e.currentTarget.id==='transfer')
  }
+let prevFactor13=factor()
+let pane='normal',epoch=0,requestPin=false,modifying=false,range13=null,review=[],ignored=new Set(seed.ignore13||[]),surveyMask=null
+const issues13=new Map(),loaded13=new Map()
+const bands=[200,900],inch13=k=>D[k-1][0]
+const action13=(title,fn)=>{let b=textEl('button',title);b.type='button';b.onclick=fn;return b}
+const delay13=()=>new Promise(r=>setTimeout(r,0))
+async function image13(k,j,m){
+ let key=[k,j,m].join('/')
+ if(!loaded13.has(key)){
+  let im=new Image();im.src='data:image/png;base64,'+D[k-1][j+1][m]
+  loaded13.set(key,im.decode().then(()=>im))
+  if(loaded13.size>14)loaded13.delete(loaded13.keys().next().value)
+ }
+ return loaded13.get(key)
+}
+function nearby13(xy){
+ return live().filter(visible).map(k=>{let [d,t]=snapCurve(k,xy);return {k,d,t}}).sort((a,b)=>a.d-b.d)
+}
+function station13(){return focus?.pass===n?focus.t:[...chosen].reverse().find(p=>p.pass===n)?.t??.5}
+async function compare13(token){
+ const j=+$('band13').value,mode=+$('mode').value,T=+$('time').value,t=station13(),xy=pos(n,t),out=$('strips')
+ out.replaceChildren()
+ let rows=$('compareMode').value==='split'?[0,1].map(m=>({k:n,d:0,t,m})):[{k:n,d:0,t,m:mode},...nearby13(xy).filter(q=>q.k!==n).slice(0,3)]
+ const vec=k=>pos(k,1).map((x,i)=>x-pos(k,0)[i]),v=vec(n)
+ for(let q of rows){
+  let k=q.k,m=q.m??mode,im=await image13(k,j,m)
+  if(token!==epoch)return
+  let can=document.createElement('canvas');can.width=600;can.height=156
+  let c=can.getContext('2d'),w=600*inch13(k)/Math.min(24,inch13(n)),u=vec(k),cos=(u[0]*v[0]+u[1]*v[1])/(Math.hypot(...u)*Math.hypot(...v)||1)
+  let b=action13(sw(k)+' '+(cos<-.5?'←':cos>.5?'→':'↗')+' · '+lengthText(q.d)+' away · '+(m?'removed':'retained'),()=>visit(k,q.t))
+  c.fillStyle='#d5e2e4';c.fillRect(0,0,600,156)
+  c.save();if(cos<-.5){c.translate(600,0);c.scale(-1,1)}
+  c.filter='contrast('+$('gain').value+'%)';c.drawImage(im,0,0,im.width,T*4,300-w*q.t,0,w,156);c.restore()
+  c.fillStyle='#ff9719';c.fillRect(299,0,3,156);b.append(can);out.append(b)
+ }
+}
+function previewChecks(im){
+ const cv=document.createElement('canvas'),w=cv.width=im.width,h=cv.height=128,c=cv.getContext('2d')
+ c.drawImage(im,0,0,w,h)
+ let a=c.getImageData(0,0,w,h).data,rough=[],late=[],flags=[]
+ for(let i=0;i<w;i++){
+  let r=0,l=0
+  for(let y=8;y<h;y++){
+   let ix=(y*w+i)*4
+   if(i)r+=Math.abs(a[ix]-a[ix-4])
+   if(y>=64)l+=Math.abs(a[ix]-128)
+  }
+  rough.push(r/120);late.push(l/64)
+ }
+ const median=arr=>arr.slice().sort((a,b)=>a-b)[Math.floor(w/2)],m=median(rough),dev=median(rough.map(x=>Math.abs(x-m))),base=median(late)
+ for(let i=0;i<w;i++){
+  let why=rough[i]>Math.max(15,m+6*dev,m*2.8)?'Abrupt trace change':late[i]<base*.26?'Weak late return':''
+  if(why)flagRun(flags,i,w,why)
+ }
+ return flags.filter(q=>q.why!=='Weak late return'||(q.b-q.a)*w>=4)
+}
+async function inspect13(k){
+ if(!issues13.has(k)){
+  let a=[]
+  for(let j of [0,1]){
+   let extra=previewChecks(await image13(k,j,0))
+   a.push(...[...(seed.rawFlags?.[k-1]?.[j]||[]),...extra.map(r=>({...r,soft:true}))].map(r=>({...r,j})))
+  }
+  issues13.set(k,a)
+ }
+ return issues13.get(k)
+}
+function buildMask(){
+ const spacing=+$('spacing13').value/factor()
+ if(!(spacing>0&&Number.isFinite(spacing)))return null
+ let pts=[],paths=[]
+ for(let k of live().filter(visible)){
+  let v=curves[k-1].map(q=>q.slice(1))
+  for(let p of v)pts.push(p)
+  paths.push(v)
+ }
+ if(pts.length<3)return null
+ pts.sort((a,b)=>a[0]-b[0]||a[1]-b[1])
+ function half(v){let h=[];for(let p of v){while(h.length>=2){let a=h.at(-2),b=h.at(-1);if((b[0]-a[0])*(p[1]-a[1])>(b[1]-a[1])*(p[0]-a[0]))break;h.pop()}h.push(p)}return h.slice(0,-1)}
+ let hull=half(pts).concat(half(pts.reverse())),xs=hull.map(p=>p[0]),ys=hull.map(p=>p[1]),x=Math.min(...xs),y=Math.min(...ys),w=Math.max(...xs)-x,h=Math.max(...ys)-y
+ let step=Math.max(spacing/5,w/240,h/240),cols=Math.ceil(w/step),rows=Math.ceil(h/step),cv=document.createElement('canvas')
+ cv.width=cols;cv.height=rows;let c=cv.getContext('2d')
+ const draw=v=>{c.beginPath();for(let p of v)c.lineTo((p[0]-x)/step,(y+h-p[1])/step)}
+ draw(hull);c.clip();c.strokeStyle='#ffb72ddd';c.lineWidth=1
+ for(let i=-rows;i<cols;i+=4){c.beginPath();c.moveTo(i,0);c.lineTo(i+rows,rows);c.stroke()}
+ c.globalCompositeOperation='destination-out';c.lineCap=c.lineJoin='round';c.lineWidth=spacing/step
+ for(let v of paths){draw(v);c.stroke()}
+ return {cv,x,y:y+h,w:cols*step,h:rows*step}
+}
+function qaMap(c){
+ if(+$('spacing13').value>0){
+  let mask=surveyMask??=buildMask()
+  if(mask?.w&&mask.h){let {cv,x,y,w,h}=mask,[u,v]=screenPt([x,y]),[a,b]=screenPt([x+w,y-h]);c.drawImage(cv,u,v,a-u,b-v)}
+ }
+ for(let k of live().filter(visible)){
+  if(!gpsInfo(seed,k).fixed){c.strokeStyle='#cb217e';c.lineWidth=4;c.beginPath();for(let p of tracks[k-1])c.lineTo(...screenPt(p));c.stroke()}
+  for(let r of showFlags(k)){
+   c.strokeStyle='#ff8b00';c.lineWidth=8;c.beginPath();for(let i=0;i<=8;i++)c.lineTo(...screenPt(pos(k,r.a+(r.b-r.a)*i/8)));c.stroke()
+  }
+ }
+}
+function showFlags(k){return (issues13.get(k)||[]).filter(f=>!f.soft||$('soft13').checked)}
+$('soft13').checked=!seed.rawFlags
+$('soft13').onchange=()=>{issueList();draw()}
+function issueList(){
+ const box=$('issues');box.replaceChildren()
+ const ids=live().filter(k=>issues13.has(k)),flagged=ids.filter(k=>showFlags(k).length||!gpsInfo(seed,k).fixed)
+ $('scanInfo').textContent=ids.length+' / '+live().length+' checked · '+flagged.length+' to review · '+(seed.rawFlags?'Trace index + samples + preview':'Preview only · reimport raw folder for trace checks')
+ for(let k of [n,...flagged.filter(k=>k!==n)]){
+  if(!issues13.has(k))continue
+  let rows=showFlags(k),d=textEl('div',sw(k)+' · '+gpsInfo(seed,k).label+' · '+rows.length+' warnings ');d.className='item13'
+  d.append(action13('View',()=>visit(k)));if(rows.length)d.append(textEl('small',[...new Set(rows.map(f=>f.why))].join(' · ')))
+  if(rows.length){let info=document.createElement('details');info.append(textEl('summary','Show intervals'))
+   for(let f of rows.slice(0,100))info.append(action13(bands[f.j]+' MHz · '+f.why+' · '+lengthText(f.a*inch13(k))+'–'+lengthText(f.b*inch13(k)),()=>visit(k,(f.a+f.b)/2)))
+   d.append(info)
+  }
+  box.append(d)
+ }
+}
+$('scan13').onclick=async()=>{
+ let token=epoch
+ for(let k of live()){
+  if(token!==epoch)return
+  await inspect13(k);await delay13()
+  $('scanInfo').textContent='Checked '+live().filter(k=>issues13.has(k)).length+' / '+live().length
+ }
+ if(token===epoch){issueList();draw()}
+}
+$('csv13').onclick=()=>{
+ let csv=['pass,channel_MHz,start_ft,end_ft,flag']
+ for(let k of live())if(issues13.has(k)){
+  if(!gpsInfo(seed,k).fixed)csv.push([k,'',0,inch13(k),gpsInfo(seed,k).label].join(','))
+  for(let f of showFlags(k))csv.push([k,bands[f.j],f.a*inch13(k),f.b*inch13(k),f.why].join(','))
+ }
+ save(csv.join('\n'),'Signal-review.csv')
+}
+function depthOK(p){
+ if(!range13||printing)return true
+ let d=model(p).est_depth_ft
+ return d!=null&&d>=range13[0]&&d<=range13[1]
+}
+function slice13(){
+ let a=$('low13'),b=$('high13')
+ if(!($('depth').checked&&a.value!==''&&b.value!==''&&+a.value>=0&&+b.value>=+a.value)){range13=null;$('sliceInfo').textContent='Enable Show depth and enter a valid range.';return}
+ range13=[+a.value/factor(),+b.value/factor()]
+ $('sliceInfo').textContent=picks.filter(depthOK).length+' / '+picks.length+' picks · '+picks.filter(p=>model(p).est_depth_ft==null).length+' without depth · '+(picks.some(p=>calibration(p).method==='Example only')?'Example velocity in use. ':'Check local calibration. ')
+}
+function cross13(p,others){
+ let xy=pos(p.pass,p.t),z=calibration({pass:p.pass,xy}),dt=z['z'+p.MHz]
+ return others.find(q=>Math.abs((q.t-p.t)*inch13(p.pass))<=.6&&Number.isFinite(dt)&&Number.isFinite(z['z'+q.MHz])&&Math.abs(p.ns-dt-q.ns+z['z'+q.MHz])<=4&&!dismissed.has(q.key))
+}
+async function seek13(){
+ let token=++epoch,box=$('paths13'),sel=[...chosen],last=sel.at(-1),prior=sel.at(-2),pick=sel.reverse().find(p=>p.pass)
+ if(!last){box.textContent='Select a starting point first.';return}
+ let a=last.xy,b=prior?.xy,dist=b?gap(a,b):0
+ const near=p=>{
+  let d=gap(a,p),x=p[0]-a[0],y=p[1]-a[1]
+  return d>.3&&d<50&&(!dist||((a[0]-b[0])*x+(a[1]-b[1])*y>0&&Math.abs((a[0]-b[0])*y-(a[1]-b[1])*x)/dist<Math.min(5,1.8+d*.13)))
+ }
+ let options=[],targets=nearby13(a).filter(q=>!sel.some(p=>p.pass===q.k)&&q.d<50)
+ if(dist)targets=targets.map(q=>{
+  let best=Infinity,at=q.t
+  for(let v of curves[q.k-1]){let p=v.slice(1),d=gap(p,a);if(d<best&&near(p)){best=d;at=v[0]}}
+  return {...q,d:best,t:at}
+ }).filter(q=>isFinite(q.d)).sort((a,b)=>a.d-b.d)
+ for(let p of nodes().filter(p=>!p.group&&!chosen.has(p)&&near(p.xy)).sort((p,q)=>gap(p.xy,a)-gap(q.xy,a)).slice(0,5)){
+  options.push({p,id:'node-'+nodeName(p)+'-'+p.xy,level:1,reason:p.pass?'Saved pick':'Field feature · '+p.type,existing:true})
+ }
+ box.textContent='Checking up to six nearby passes…'
+ for(let {k,t} of targets.slice(0,6)){
+  await delay13()
+  if(epoch!==token)return
+  let flags=await inspect13(k),pair=[]
+  for(let j of [0,1])pair.push(candidates(j,k,await image13(k,j,1)))
+  let found=pair.flat().filter(p=>!dismissed.has(p.key)&&p.ns<+$('time').value&&near(pos(k,p.t))&&Math.abs(p.t-t)*inch13(k)<7&&!picks.some(q=>q.pass===k&&q.MHz===p.MHz&&Math.abs(q.t-p.t)*inch13(k)<.5&&Math.abs(p.ns-q.ns)<3))
+  let ranked=found.map(q=>{
+   let p={...q,xy:pos(k,q.t)},hit=cross13(p,pair[p.MHz===200?1:0]),weak=!gpsInfo(seed,k).fixed||flags.some(f=>p.t>=f.a&&p.t<=f.b),diff=pick&&pick.MHz===p.MHz?Math.abs(pick.ns-p.ns):null
+   let level=weak?2:diff>10?3:hit&&diff!=null&&diff<=4&&dist?0:1
+   return {p,level,id:p.key,reason:(weak?'GPS or signal flag · ':'')+(hit?'Both frequencies':'Single frequency')+(diff==null?'':' · Δ '+diff.toFixed(1)+' ns'),rank:Math.abs(p.t-t)*inch13(k)+(diff||0)/5-(hit?1:0)}
+  }).sort((a,b)=>a.rank-b.rank)
+  options.push(ranked[0]||{p:{pass:k,xy:pos(k,t),t},level:2,id:'empty'+k,empty:true,reason:'No nearby shape passed the search rules'})
+ }
+ if(epoch!==token)return
+ review=options.sort((a,b)=>Number(!!a.existing)-Number(!!b.existing)||a.level-b.level).map(o=>({...o,from:a,id:nodeName(last)+'/'+o.id})).filter(o=>!ignored.has(o.id))
+ box.replaceChildren(textEl('small','Heuristic only · same-band time difference above 10 ns is a conflict. Stronger requires direction, both bands and ≤4 ns difference. Depth and soil can vary.'))
+ if(!review.length)box.append('No nearby options in this direction.')
+ for(let o of review){
+  let {p,level,reason}=o,d=textEl('div',['Stronger','Possible','Insufficient','Conflict'][level]+' · '+(o.existing?nodeName(p):sw(p.pass))+' · '+lengthText(gap(a,p.xy))+' · '+reason+' ')
+  d.className='item13';d.style.borderColor=traceColors[level]
+  if(p.pass)d.append(action13('Inspect',()=>{const saved=review,rows=[...box.childNodes];visit(p.pass,p.t);review=saved;box.replaceChildren(...rows);map();$('a').scrollIntoView({block:'center'})}))
+  if(!o.empty)d.append(action13('Add to draft',()=>{
+   if(o.existing)togglePick(p)
+   else{visit(p.pass,p.t);$('chain').checked=true;accept(p)}
+  }))
+  if(p.pass)d.append(action13('Modify',()=>{visit(p.pass,p.t);modifying=true;$('reviewHit').textContent='Click the intended apex to add it to the draft.';$('a').scrollIntoView({block:'center'})}))
+  d.append(action13('Reject',()=>{ignored.add(o.id);review=review.filter(q=>q!==o);d.remove();map()}));box.append(d)
+ }
+ map()
+}
+const traceColors=['#04985a','#eab909','#f07918','#d32241']
+function reviewMap(c){
+ if(printing)return
+ c.save()
+ if(pane==='quality')qaMap(c)
+ if(pane==='trace')for(let o of review){
+  c.beginPath();c.moveTo(...screenPt(o.from));c.lineTo(...screenPt(o.p.xy));c.setLineDash([7,6]);c.strokeStyle=traceColors[o.level];c.lineWidth=4;c.stroke()
+  c.fillStyle=c.strokeStyle;c.beginPath();c.arc(...screenPt(o.p.xy),7,0,7);c.fill()
+ }
+ c.restore()
+}
+function updateDesk(){
+ if(prevFactor13!==factor()){
+ for(let id of ['spacing13','low13','high13'])$(id).value=+($(id).value*factor()/prevFactor13).toFixed(4)
+ prevFactor13=factor()
+ }
+ let token=++epoch
+ surveyMask=null;review=[];modifying=false
+ $('reviewLayer').textContent=({quality:'Rescan view · orange signal / pink GPS / hatch spacing',slice:'Depth slice · display filter only',trace:'Dashed suggestions · review before connecting'})[pane]||''
+ if(pane==='compare')compare13(token).catch(()=>{$('strips').textContent='Unable to load comparison.'})
+ if(pane==='quality')inspect13(n).then(()=>{if(token===epoch){issueList();draw()}})
+ if(pane==='slice')slice13()
+ if(pane==='trace')$('paths13').textContent=chosen.size?'Ready · '+chosen.size+' in draft. Find continuations to recalculate.':'Choose a starting pick or feature.'
+}
+function setPane(key){
+ pane=key;range13=null;requestPin=false
+ for(let b of $('tabs13').children){
+  b.classList.toggle('active',b.dataset.pane===key);b.setAttribute('aria-pressed',b.dataset.pane===key)
+  if(b.dataset.pane!=='normal')$(b.dataset.pane+'13').hidden=b.dataset.pane!==key
+ }
+ $('deskPanel').hidden=key==='normal'
+ if(key==='slice'&&!$('depth').checked){$('depth').checked=true;$('depth').dispatchEvent(new Event('input'))}
+ updateDesk();draw()
+}
+for(let b of $('tabs13').children)b.onclick=()=>setPane(b.dataset.pane)
+$('pin13').onclick=()=>{requestPin=true;$('reviewHit').textContent='Click a profile below to set the comparison center.'}
+$('seek13').onclick=()=>seek13().catch(()=>{$('paths13').textContent='Unable to read preview. Try a different pass.'})
+$('reset13').onclick=()=>{ignored.clear();$('seek13').click()}
+$('finish13').onclick=()=>openLine()
+$('apply13').onclick=()=>{slice13();draw();panel('map')}
+for(let id of ['compareMode','band13','mode','time','gain','spacing13','fixedOnly','depth'])$(id).addEventListener('change',()=>{updateDesk();draw()})
+function profileAction(p){
+ if(requestPin){requestPin=false;focus=p;cursor=null;syncTracks();updateDesk();draw();$('strips').scrollIntoView({block:'nearest'});return true}
+ if(modifying){modifying=false;$('chain').checked=true;addPick(p);return true}
+ return false
+}
+function lens13(el,e){
+ let lens=$('lens13')
+ if(!$('magnify13').checked){lens.hidden=true;return}
+ let [x,y]=clickPos(el,e),c=lens.getContext('2d')
+ lens.hidden=false;lens.style.left=(e.clientX>innerWidth/2?10:innerWidth-lens.offsetWidth-10)+'px'
+ lens.style.top=(e.clientY>innerHeight/2?15:innerHeight-lens.offsetHeight-15)+'px'
+ c.fillStyle='white';c.fillRect(0,0,480,240);c.drawImage(el,x-72,y-36,144,72,0,0,480,240)
+ c.strokeStyle='#ff9d10';c.lineWidth=3;c.beginPath();c.arc(240,120,11,0,7);c.stroke()
+}
+$('magnify13').onchange=()=>$('lens13').hidden=true
+$('tabs13').firstElementChild.classList.add('active')
+
  n=seed.n||1
  for(let [id,v] of Object.entries(seed.settings||{})){if(!['curvesOn','time','gain','mode','depth','smooth'].includes(id))continue;if($(id).type==='checkbox')$(id).checked=v;else $(id).value=v}
  $('settings').hidden=!$('depth').checked
