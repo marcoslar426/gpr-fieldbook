@@ -136,6 +136,7 @@ body.largeMap main aside{max-height:none;position:static}
 <p>Use matching physical features only. Each pair contributes equally to one translation. Check residuals against independent points. This does not improve GPS quality. Survey control stays fixed. Aerial shifts affect the background only.</p>
 <div class="row"><button id="resetShift">Reset this adjustment</button><button class="active" id="applyShift">Apply shift</button></div></dialog>
 
+<dialog id="matchBox"><h2 id="matchTitle"></h2><p id="matchPrimary"></p><p id="matchOther"></p><p id="matchNote"></p><div class="row compact"><button id="cancel14">Cancel</button><button id="separate14">Separate pick</button><button id="matchYes" class="active">Confirm match</button></div></dialog>
 <dialog id="restoreBox"><button class="close">Close</button><h2>Removed swaths</h2><p>Restore a profile with its picks. Check line order after restoring.</p><div id="restoreList"></div></dialog>
 <dialog id="vertexBox"><button class="close">Close</button><h2>Choose a point or swath</h2><div id="pickChoices"></div></dialog><header><div><small>PROJECT &nbsp; / &nbsp; DS4000</small><h1 id="title">Survey workspace</h1><span id="count"></span></div><div class="row"><button id="new">+ New project</button><a href="#book" class="project">Picks</a><button data-pop="features">Features</button><button data-pop="outputs">Export</button><button id="report">PDF report</button><button hidden class="project" id="quickCsv">Picks CSV</button><button hidden class="project" id="quickKml">Google Earth KML</button><button class="project active" id="backup">Save project copy</button><button id="transfer">Save JSON</button><small class="phoneOnly">Open your saved JSON on another device with Open a saved survey. Save before leaving.</small></div></header>
 <dialog id="importer"><h1>New survey project</h1><div class="row"><button type="button" class="chooseGrid">Coordinate system</button><span class="gridBadge"></span></div><p>Choose one GPS-enabled DS4000 survey folder. Include the .path files and both 200 and 900 MHz .data and .index pairs. Use desktop Chrome or Edge for folder selection. On a phone, use Open a saved survey with the HTML or JSON file from your computer.</p>
@@ -204,6 +205,7 @@ body.largeMap main aside{max-height:none;position:static}
 <div id="assistPanel" hidden><div class="row compact"><label>Sensitivity <select id="sense"><option value="2">Low</option><option value="4" selected>Medium</option><option value="7">High</option></select></label><button id="resetIdeas">Reset dismissed</button></div>
 <small>Both = within 0.6 ft and 4 ns after channel zeros. Pink curves are unverified shape matches. Tap a curve or + to add a pick. × dismisses it. Only saved picks export.</small><div id="results"></div></div>
 <div id="read" class="signal">Hover to read distance and time. Click a reflection to mark it.</div>
+<small id="linkHint14" style="display:block;color:#096461;margin:5px 0"></small>
 <button class="phoneOnly enlarge" aria-pressed="false">Enlarge profile</button><small id="reviewHit" role="status" style="display:block;color:#895007"></small><details style="margin:5px 0"><summary>Reading the profiles and static gaps</summary>
 <p><b>Time on the left, estimated depth on the right.</b> Turn on Show depth. The scale uses the calibration at the cursor, selected crossing or profile center, in that order. A dash means the time is before zero or calibration is unavailable. Example values are unverified. Check known cover before estimating depth.</p>
 <p><b>Inspect a crossing.</b> Look for a consistent apex and two flanks. Compare the other frequency at the same distance, then check a nearby pass for a plausible continuation. A hyperbola alone does not identify a pipe or its contents.</p>
@@ -1041,7 +1043,7 @@ function suggestions(){
  const pair=[candidates(0),candidates(1)]
  if(pair.includes(null)){ideas=[];lastIdeas='';$('results').replaceChildren();$('detectNote').textContent='Scanning current swath…';return}
  const max=+$('sense').value,T=+$('time').value
- const next=pair.flatMap(v=>v.filter(p=>p.ns<T&&p.score>=({2:55,4:38,7:24})[max]&&!dismissed.has(p.key)&&!picks.some(q=>q.pass===n&&q.MHz===p.MHz&&Math.abs(q.t-p.t)*D[n-1][0]<.5&&Math.abs(q.ns-p.ns)<3)).slice(0,max))
+ const next=pair.flatMap(v=>v.filter(p=>p.ns<T&&p.score>=({2:55,4:38,7:24})[max]&&!dismissed.has(p.key)&&!picks.some(q=>q.pass===n&&(q.match14?.MHz===p.MHz&&Math.abs(q.match14.t-p.t)*D[n-1][0]<.5&&Math.abs(q.match14.ns-p.ns)<3||q.MHz===p.MHz&&Math.abs(q.t-p.t)*D[n-1][0]<.5&&Math.abs(q.ns-p.ns)<3))).slice(0,max))
  const key=[n,T,lengthUnit,...next.map(p=>p.key)].join('/')
  if(key===lastIdeas)return
  $('reviewHit').textContent='';lastIdeas=key;ideas=next
@@ -1115,6 +1117,69 @@ function depthAxis(c,j,T){
  c.restore()
 }
 
+function reference14(p){
+ const MHz=p.MHz===200?900:200,r=calibration(p),z=r['z'+p.MHz],other=r['z'+MHz]
+ const aligned=Number.isFinite(z)&&Number.isFinite(other)&&p.ns>=z
+ const ns=aligned?p.ns-z+other:p.ns
+ return {MHz,t:p.t,ns,approx:!aligned||r.method==='Example only'}
+}
+function marker14(c,MHz,T){
+ c.save()
+ for(let p of picks){
+  if(p.pass!==n||!depthOK(p))continue
+  const own=p.MHz===MHz,pt=own?p:(p.match14||reference14(p))
+  if(pt.ns<0||pt.ns>T)continue
+  const x=75+1100*pt.t,y=34+pt.ns/T*270
+  c.beginPath();c.arc(x,y,own?10:12,0,2*Math.PI)
+  c.setLineDash([]);c.strokeStyle='#092535';c.lineWidth=6;c.stroke()
+  if(!own&&!p.match14)c.setLineDash([6,4])
+  c.strokeStyle=p.match14?'#48ff9a':own?(chosen.has(p)?'#00f5ff':'#ffbf21'):'#fff'
+  c.lineWidth=3.5;c.stroke()
+  if(own&&p.match14){c.beginPath();c.arc(x,y,5,0,2*Math.PI);c.fillStyle=chosen.has(p)?'#00f5ff':'#ffbf21';c.fill()}
+ }
+ c.restore()
+}
+function matchText14(p){
+ let m=p.match14
+ return m?' · Also marked '+m.MHz+' MHz at '+lengthText(m.t*D[p.pass-1][0])+' / '+m.ns+' ns':''
+}
+function matchDialog14(p,other,fromSuggestion=false){
+ const dlg=$('matchBox'),ref=reference14(p),m=p.match14
+ const fmt=a=>a.MHz+' MHz · '+lengthText(a.t*D[p.pass-1][0])+' · '+(+a.ns.toFixed(2))+' ns'
+ $('matchTitle').textContent=(m?'Matched profiles':'Same reflection?')+' · #'+p.uid
+ $('matchPrimary').textContent='Original · '+fmt(p)
+ $('matchOther').textContent=(m?'Matched · ':fromSuggestion?'Suggested · ':'Reference · ')+fmt(m||other)
+ $('matchNote').textContent=(ref.approx&&!m?'Approximate reference. Check channel zeros. ':'')+'A match records your visual review. The original position stays fixed. It does not verify a utility.'
+ $('matchYes').textContent=m?'Remove match':'Confirm match'
+ $('matchYes').onclick=()=>{
+  checkpoint()
+  if(m)delete p.match14
+  else p.match14={MHz:other.MHz,t:other.t,ns:+other.ns.toFixed(3)}
+  dlg.close();refresh()
+ }
+ $('separate14').hidden=!other
+ $('separate14').onclick=()=>{dlg.close();addPick(other,true)}
+ $('cancel14').onclick=()=>dlg.close()
+ dlg.showModal()
+}
+function hit14(p,touch=false){
+ let d=Infinity,found=null
+ for(let q of picks){
+  if(q.pass!==p.pass||!depthOK(q))continue
+  const own=q.MHz===p.MHz,m=own?q:q.match14||reference14(q)
+  if(m.ns<0||m.ns>+$('time').value)continue
+  let distance=Math.hypot((m.t-p.t)*1100,(m.ns-p.ns)*270/+$('time').value)
+  if(distance<(touch?24:15)&&distance<d){found=own?null:q;d=distance}
+ }
+ if(!found)return false
+ matchDialog14(found,p,!!p.suggested)
+ return true
+}
+function matchHint14(T){
+ const a=picks.filter(p=>p.pass===n&&depthOK(p)),miss=a.filter(p=>{let q=p.match14||reference14(p);return q.ns<0||q.ns>T}).length
+ $('linkHint14').textContent='Dashed white = opposite channel reference. Tap it to confirm. Green = matched on both. '+(miss?miss+' outside the time window. ':'')+(a.some(p=>!p.match14&&reference14(p).approx)?'Approximate timing · check channel zeros.':'')
+}
+
 function draw(){
 suggestions();let T=+$('time').value;
 for(let [j,id] of ['a','b'].entries()){
@@ -1132,7 +1197,7 @@ refs[n-1].forEach(([d,t,b],i)=>{if(b>2)return
 let x=75+1100*t;c.fillStyle=i===ref?'#ff6900':'#ffad38';for(let y=34;y<302;y+=13)c.fillRect(x-2,y,4,8)
 c.fillRect(Math.min(x+3,1065),40,105,28);c.fillStyle='#102e39';c.fillText(gps(i),Math.min(x+10,1072),61)})
 if(cursor){c.fillStyle='#ffca3a';c.fillRect(75+1100*cursor.t,34,2,270)}
-for(let p of picks)if(depthOK(p)&&p.pass===n&&p.ns<=T&&p.MHz===(j?900:200)){c.strokeStyle=chosen.has(p)?'#00f5ff':'#ffbf21';c.lineWidth=4;c.beginPath();c.arc(75+p.t*1100,34+p.ns/T*270,10,0,7);c.stroke()}
+
  if($('depth').checked&&$('curvesOn').checked)for(let r of rules)if(r.rms!=null&&r.source===n&&r.MHz===(j?900:200)&&calibration({pass:n,xy:pos(n,r.dots[0].x/D[n-1][0])})===r)traceFit(c,r,T)
  
  if($('depth').checked)depthAxis(c,j,T)
@@ -1141,7 +1206,8 @@ for(let p of picks)if(depthOK(p)&&p.pass===n&&p.ns<=T&&p.MHz===(j?900:200)){c.st
  for(let f of showFlags(n))if(f.j===j){let x=75+1100*f.a,w=Math.max(4,(f.b-f.a)*1100);c.fillRect(x,34,w,270);c.strokeRect(x,34,w,270)}
  c.restore()
  }
-}map()}
+ marker14(c,j?900:200,T)
+}matchHint14(T);map()}
 function refresh(){
 syncUnits()
  syncTracks()
@@ -1167,7 +1233,7 @@ let el=$(id);function read(e){let r=el.getBoundingClientRect(),t=((e.clientX-r.l
 let ns=+(y*$('time').value).toFixed(2),ft=+(t*D[n-1][0]).toFixed(2);$('read').textContent=lengthText(t*D[n-1][0])+' from start · '+ns+' ns · '+(id==='a'?200:900)+' MHz'+labelDepth({pass:n,xy:pos(n,t),ns,MHz:id==='a'?200:900})+($('depth').checked?' · '+scopeTitle(calibration({pass:n,xy:pos(n,t)})):'')+(P.length?' · ~'+lengthText(gap(pos(n,t),P[ref]))+' to '+gps(ref):'')
 if(grid)$('read').textContent+=' · '+locationText(pos(n,t))
 return {pass:n,t,ft,ns,MHz:id==='a'?200:900,xy:R[n]?pos(n,t):null,group:$('group').value.replace(/[^a-z0-9 _-]/gi,'').trim()}}
-el.onpointermove=e=>{cursor=read(e);draw();lens13(el,e)};el.onpointerleave=()=>{$('lens13').hidden=true;cursor=null;draw()};el.onclick=e=>{let p=read(e);if(p&&range13){$('sliceInfo').textContent='Switch to Profiles to add picks.';return}if(p&&!profileAction(p)&&!takeNear(p)){addPick(p)}}}
+el.onpointermove=e=>{cursor=read(e);draw();lens13(el,e)};el.onpointerleave=()=>{$('lens13').hidden=true;cursor=null;draw()};el.onclick=e=>{let p=read(e);if(p&&range13){$('sliceInfo').textContent='Switch to Profiles to add picks.';return}if(p&&!profileAction(p)&&!hit14(p,e.pointerType==="touch")&&!takeNear(p)){addPick(p,true)}}}
 const chosen=new Set(),edits=[]
 let serial=nodes().reduce((v,p)=>Math.max(v,p.seq||0),0)
 function ordered(){return [...picks].sort((a,b)=>a.seq-b.seq)}
@@ -1203,13 +1269,14 @@ function renderNotebook(){
  const row=document.createElement('div'),cb=document.createElement('input'),info=document.createElement('label'),show=document.createElement('button')
  row.className='pickRow'+(chosen.has(p)?' chosen':'')
  cb.type='checkbox';cb.checked=chosen.has(p);cb.onchange=()=>togglePick(p)
- info.append(cb,' #'+p.uid+' · Swath '+String(p.pass).padStart(3,'0')+' · '+lengthText(p.ft)+' · '+p.ns+' ns · '+p.MHz+' MHz'+labelDepth(p)+(P.length?' · ~'+lengthText(gap(p.xy,P[ref]))+' to '+gps(ref):''))
+ info.append(cb,' #'+p.uid+' · Swath '+String(p.pass).padStart(3,'0')+' · '+lengthText(p.ft)+' · '+p.ns+' ns · '+p.MHz+' MHz'+matchText14(p)+labelDepth(p)+(P.length?' · ~'+lengthText(gap(p.xy,P[ref]))+' to '+gps(ref):''))
  const tag=document.createElement('b')
  if(p.group){
  const peers=rows.filter(q=>q.group===p.group)
  tag.textContent=kind(p)+' · '+p.group+' · '+(peers.indexOf(p)+1)+'/'+peers.length
  }
  show.textContent='Show';show.onclick=()=>{focus={pass:p.pass,t:p.t,xy:p.xy};n=p.pass;if(p.ns>=+$('time').value)$('time').value='128';chosen.add(p);refresh();panel('radar');$(p.MHz===200?'a':'b').scrollIntoView({block:'center'})}
+ if(p.match14)info.append(action13('Review match',e=>{e.preventDefault();matchDialog14(p,null)}))
  row.append(info,tag,show);box.append(row)
  }
  for(const p of [...anchors,...shots]){
@@ -1401,7 +1468,8 @@ $('link').onclick=()=>{
  for(let p of combined){p.group=name;p.utility=type;p.seq=++serial}
  $('lineName').value='';finishEdit()
 }
-function addPick(p){
+function addPick(p,separate=false){
+ if(!separate&&hit14(p))return
  const hit=picks.filter(q=>q.pass===p.pass&&q.MHz===p.MHz&&q.ns<=+$('time').value).map(q=>[Math.hypot((q.t-p.t)*1100,(q.ns-p.ns)*270/+$('time').value),q]).sort((a,b)=>a[0]-b[0])[0]
  if(hit&&hit[0]<=11)return togglePick(hit[1])
  if(!$("chain").checked&&p.group&&picks.some(q=>q.group===p.group&&q.pass===p.pass))return alert('This line already has a pick on this swath. Clear the new-pick group or use a different name.')
@@ -1417,7 +1485,14 @@ $('loadCsv').onchange=async e=>{
  const fields=line.split(','),[pass,ft,ns,MHz]=fields.slice(0,4).map(Number),group=fields[4]
  if(!Number.isInteger(pass)||!active(pass)||!D[pass-1]||!(ft>=0&&ft<=+D[pass-1][0]&&ns>=0&&ns<=128)||![200,900].includes(MHz)||group!==cleanName(group)||fields.slice(0,4).includes(''))throw Error()
  const t=ft/D[pass-1][0]
- return {suggested:fields[head.split(',').indexOf('review')]==="Accepted shape match",pass,ft,ns,MHz,group,utility:kind({utility:fields[head.split(',').indexOf('utility')]}),t,xy:R[pass]?pos(pass,t):null,uid:i+1,seq:+fields[idx]||i+1}
+ let match14
+  const extra=fields.slice(-3).map(Number)
+  if(head.endsWith('matched_MHz,matched_ft,matched_ns')&&extra[0]){
+   const [freq,station,time]=extra
+   if(freq!==1100-MHz||!(station>=0&&station<=D[pass-1][0]&&time>=0&&time<=128))throw Error()
+   match14={MHz:freq,t:station/D[pass-1][0],ns:time}
+  }
+  return {match14,suggested:fields[head.split(',').indexOf('review')]==="Accepted shape match",pass,ft,ns,MHz,group,utility:kind({utility:fields[head.split(',').indexOf('utility')]}),t,xy:R[pass]?pos(pass,t):null,uid:i+1,seq:+fields[idx]||i+1}
  })
  if((picks.length||groups().length)&&!confirm('Replace the current picks with this CSV and clear existing GPS links? You can undo this edit.'))return
  checkpoint();for(let p of [...shots,...anchors])p.group="";picks=restored;serial=Math.max(serial,picks.length,...picks.map(p=>p.seq));finishEdit()
@@ -1435,7 +1510,7 @@ function earthKML(useScenario=false){
  let xml=baseXML()+'<Style id="estimate"><LineStyle><color>ff993388</color><width>4</width></LineStyle></Style>'
  for(let s of shots)xml+=item(s.name,s.type,'estimate',[geo(s.xy)],'Point')
  P.forEach((a,i)=>xml+=item(gps(i),'Reference','estimate',[geo(a)],'Point'))
- for(let p of picks)xml+=item((p.group||'Pick')+' / '+p.pass+labelDepth(p),(p.suggested?'Accepted shape match, ':'Manual pick, ')+'estimated location, '+lengthText(p.ft)+' from start, '+p.ns+' ns','estimate',[at(p.pass,p.t)],'Point')
+ for(let p of picks)xml+=item((p.group||'Pick')+' / '+p.pass+labelDepth(p),(p.suggested?'Accepted shape match, ':'Manual pick, ')+'estimated location, '+lengthText(p.ft)+' from start, '+p.ns+' ns'+matchText14(p),'estimate',[at(p.pass,p.t)],'Point')
  for(let [g,v] of groups()){
  let col=color(v[0]).slice(1),id='u'+col
  if(!xml.includes('id="'+id+'"'))xml+='<Style id="'+id+'"><LineStyle><color>ff'+col.match(/../g).reverse().join('')+'</color><width>5</width></LineStyle></Style>'
@@ -1445,7 +1520,7 @@ function earthKML(useScenario=false){
 }
 $('kml').onclick=()=>save(earthKML(),'Field-GPR.kml')
 function save(s,name){let a=document.createElement('a');a.href=URL.createObjectURL(new Blob([s]));a.download=name;a.click()}
-$('csv').onclick=()=>save('pass,ft,ns,MHz,group,estimated_lon,estimated_lat,est_depth_ft,velocity_ft_ns,time_zero_ns,line_order,utility,easting,northing,units,crs,distance,display_units,estimated_depth,calibration,review\n'+picks.map(p=>[p.pass,p.ft,p.ns,p.MHz,p.group,...(p.xy?at(p.pass,p.t):['','']),model(p).est_depth_ft,model(p).velocity_ft_ns,model(p).time_zero_ns,p.seq,kind(p),...gridXY(p.xy).map(v=>v.toFixed(4)),unit(),safeTag(),+(p.ft*factor()).toFixed(5),lengthUnit,model(p).est_depth,quote(model(p).calibration||""),p.suggested?"Accepted shape match":"Manual pick"].join(',')).join('\n'),'Field-picks.csv')
+$('csv').onclick=()=>save('pass,ft,ns,MHz,group,estimated_lon,estimated_lat,est_depth_ft,velocity_ft_ns,time_zero_ns,line_order,utility,easting,northing,units,crs,distance,display_units,estimated_depth,calibration,review,matched_MHz,matched_ft,matched_ns\n'+picks.map(p=>[p.pass,p.ft,p.ns,p.MHz,p.group,...(p.xy?at(p.pass,p.t):['','']),model(p).est_depth_ft,model(p).velocity_ft_ns,model(p).time_zero_ns,p.seq,kind(p),...gridXY(p.xy).map(v=>v.toFixed(4)),unit(),safeTag(),+(p.ft*factor()).toFixed(5),lengthUnit,model(p).est_depth,quote(model(p).calibration||""),p.suggested?"Accepted shape match":"Manual pick",p.match14?.MHz,p.match14?(p.match14.t*D[p.pass-1][0]).toFixed(5):"",p.match14?.ns].join(',')).join('\n'),'Field-picks.csv')
 assign(reportKeys,seed.report)
 function feature(name,type,lat,lon){
  name=name.trim();type=type.trim()
@@ -1473,11 +1548,11 @@ $('featureCSV').onchange=async e=>{
  catch(err){alert('Check CSV contents. '+err.message)}finally{e.target.value=''}
 }
 shotList()
-function points(){return [...P.map((xy,i)=>({xy,group:anchors[i].group,name:gps(i),type:'Survey reference',source:'Reference'})),...shots.map(s=>({...s,source:'Field feature'})),...picks.map(p=>({xy:p.xy,name:'Pick '+p.uid,type:p.group?kind(p):'Unknown',source:'Estimated',review:p.suggested?'Accepted shape match':'Manual pick',group:p.group,pass:p.pass,ft:p.ft,ns:p.ns,MHz:p.MHz,...model(p)}))]}
+function points(){return [...P.map((xy,i)=>({xy,group:anchors[i].group,name:gps(i),type:'Survey reference',source:'Reference'})),...shots.map(s=>({...s,source:'Field feature'})),...picks.map(p=>({xy:p.xy,name:'Pick '+p.uid,type:p.group?kind(p):'Unknown',source:'Estimated',review:p.suggested?'Accepted shape match':'Manual pick',group:p.group,pass:p.pass,ft:p.ft,ns:p.ns,MHz:p.MHz,match14:p.match14,...model(p)}))]}
 function shapes(which){
  let features=[]
  const add=(type,coordinates,properties)=>features.push({type:'Feature',geometry:{type,coordinates},properties})
- if(['points','all'].includes(which))for(let {xy,...p} of points())add('Point',geo(xy),{name:p.name,type:p.type,source:p.source,group:p.group||'',review:p.review||'',pass:p.pass||null,ft:p.ft??null,ns:p.ns??null,MHz:p.MHz??null,est_depth_ft:p.est_depth_ft??null,velocity_ft_ns:p.velocity_ft_ns??null,time_zero_ns:p.time_zero_ns??null,depth:p.est_depth??null,depth_unit:lengthUnit,calibration:p.calibration||""})
+ if(['points','all'].includes(which))for(let {xy,...p} of points())add('Point',geo(xy),{name:p.name,type:p.type,source:p.source,group:p.group||'',review:p.review||'',pass:p.pass||null,ft:p.ft??null,ns:p.ns??null,MHz:p.MHz??null,matched_MHz:p.match14?.MHz??null,matched_ft:p.match14?p.match14.t*D[p.pass-1][0]:null,matched_ns:p.match14?.ns??null,est_depth_ft:p.est_depth_ft??null,velocity_ft_ns:p.velocity_ft_ns??null,time_zero_ns:p.time_zero_ns??null,depth:p.est_depth??null,depth_unit:lengthUnit,calibration:p.calibration||""})
  if(['lines','all'].includes(which))for(let [group,g] of groups())add('LineString',g.map(p=>geo(p.xy)),{group,utility:kind(g[0]),stroke:color(g[0]),status:evidence13(g)?'User-reported verification':'Unverified',evidence:evidence13(g),vertices:g.map(nodeName).join(' → '),review:'Interpreted by user',passes:g.filter(p=>p.pass).map(p=>p.pass).join(','),depths:g.map(p=>nodeName(p)+labelDepth(p,true)).join(' / ')})
  if(which==='tracks')tracks.forEach((v,i)=>active(i+1)&&add('LineString',v.map(geo),{swath:i+1,name:seed.labels?.[i]||'Swath '+(i+1),gps_quality:gpsInfo(seed,i+1).label,shift_e_ft:total(i+1)[0],shift_n_ft:total(i+1)[1],length_ft:D[i][0]}))
  if(!features.length)return alert('No matching features yet.')
@@ -1553,7 +1628,7 @@ $('printNow').onclick=async()=>{
  if($('depth').checked){add('p','Estimated depth = (time minus channel zero) × velocity / 2. Zeros listed for 200 / 900 MHz. No antenna separation correction. Verify calibration.')
  for(let r of new Set([calibration({pass:0}),...picks.map(p=>calibration(p))]))add('p',description(r)+(r.rms!=null?' · Fit RMS '+r.rms.toFixed(2)+' ns':''))}
  if(points().length){add('h2','Point register');add('small',grid?gridName(gridID)+' · Projection only, verify source frame.':'Geographic decimal degrees');table(['Feature','Type / source',...(grid?['Easting','Northing']:['Latitude','Longitude'])],points().map(p=>[p.name,p.type+' / '+p.source,...(grid?gridXY(p.xy).map(x=>x.toFixed(3)):geo(p.xy).reverse().map(x=>x.toFixed(8)))]))}
- if(picks.length){let obs=add('h2','Radar observations');if($('depth').checked)obs.className='page2';table(['ID','Swath',lengthUnit,'MHz','ns','Line','Calibration','Est. depth ('+lengthUnit+')'],picks.map(p=>[p.uid+(p.suggested?' (shape match)':''),seed.labels?.[p.pass-1]||p.pass,+(p.ft*factor()).toFixed(3),p.MHz,p.ns,p.group||'—',$('depth').checked?scopeTitle(calibration(p)):'—',model(p).est_depth??'—']))}
+ if(picks.length){let obs=add('h2','Radar observations');if($('depth').checked)obs.className='page2';table(['ID','Swath',lengthUnit,'MHz','ns','Line','Calibration','Est. depth ('+lengthUnit+')'],picks.map(p=>[p.uid+(p.suggested?' (shape match)':''),seed.labels?.[p.pass-1]||p.pass,+(p.ft*factor()).toFixed(3),p.MHz+(p.match14?' + '+p.match14.MHz:''),p.ns+(p.match14?' / '+p.match14.ns:''),p.group||'—',$('depth').checked?scopeTitle(calibration(p)):'—',model(p).est_depth??'—']))}
  add('small','GPR Fieldbook · Created by Marcos Larson')
  $('reportBox').close();window.print()
 }
