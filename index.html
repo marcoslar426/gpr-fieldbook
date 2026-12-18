@@ -159,8 +159,15 @@ body.largeMap main aside{max-height:none;position:static}
 <section><h2>Swath length · <span class="u"></span></h2><div id="list"></div></section></aside>
 <div><section><h2>Radar profiles</h2>
 <div id="desk">
-<div class="row compact" id="tabs13"><button data-pane="normal">Profiles</button><button data-pane="compare">Compare</button><button data-pane="quality">Signal check</button><button data-pane="trace">Trace</button><button data-pane="slice">Depth slice</button></div>
+<div class="row compact" id="tabs13"><button data-pane="normal">Profiles</button><button data-pane="compare">Compare</button><button data-pane="quality">Signal check</button><button data-pane="trace">Trace</button><button data-pane="slice">Depth slice</button><button data-pane="routes">Site scan</button></div>
 <div id="deskPanel" hidden>
+<div id="routes13" hidden>
+<div class="row compact"><button id="go16" class="active">Scan all active swaths</button><label>Max depth <input id="max16" type="number" step=".1" min=".1" value="7"> ft</label><button id="local16" hidden>Field review</button></div>
+<small id="status16" role="status"></small>
+<div id="list16"></div><strong id="hit16"></strong>
+<details><summary>How to read these suggestions</summary><p>Dashed lines connect shape matches for review only. Tap a swath number to inspect it. Nothing here creates map picks or exported lines. A pair is one crossing, not two independent passes.</p>
+<p>Batch scan checks active profiles with continuous RTK fixed status. It requires both frequencies within 0.75 ft along the pass and 4 ns after channel zeros. It rejects flagged raw intervals, downweights abrupt preview changes and looks for four or more crossings at least 2.25 ft apart. Gaps over 11 ft break a run. Results favor straight features crossed at an angle. Single-band, short, curved, shallow and weak targets can be missed. Results cannot identify utility type, diameter or safe digging locations.</p></details></div>
+
 <div id="compare13" hidden><div class="row compact"><select id="compareMode"><option value="near">Nearby swaths</option><option value="split">Processing pair</option></select><select id="band13"><option value="0">200 MHz</option><option value="1">900 MHz</option></select><button id="pin13">Set center on profile</button></div><small>Use Set center or Inspect to move the comparison. Orange marks the nearest station on each pass. Arrows show recorded direction relative to the first profile.</small><div id="strips"></div></div>
 <div id="quality13" hidden><div class="row compact"><button id="scan13">Check all active swaths</button><label>Maximum spacing <input id="spacing13" type="number" min=".1" step=".5" value="5"> <span class="u"></span></label><label><input type="checkbox" id="soft13" style="width:auto"> Include visual changes</label><button id="csv13">Flag log</button></div>
 <small>Orange bands mark raw warnings. Optional visual changes include abrupt jumps and weak late returns. Pink tracks lack continuous RTK fixed status. Hatched cells inside the scan outline are farther than half your spacing from a path. Check obstructions and the actual survey boundary.</small><div id="scanInfo" role="status"></div><div id="issues"></div>
@@ -1260,6 +1267,7 @@ if(cursor){c.fillStyle='#ffca3a';c.fillRect(75+1100*cursor.t,34,2,270)}
  c.restore()
  }
  marker14(c,j?900:200,T)
+ ring16(c,j,T)
 }matchHint14(T);map()}
 function refresh(){
 clearPeak();syncUnits()
@@ -1899,6 +1907,7 @@ const traceColors=['#04985a','#eab909','#f07918','#d32241']
 function reviewMap(c){
  if(printing)return
  c.save()
+ routeMap16(c)
  if(pane==='quality')qaMap(c)
  if(pane==='trace')for(let o of review){
   c.beginPath();c.moveTo(...screenPt(o.from));c.lineTo(...screenPt(o.p.xy));c.setLineDash([7,6]);c.strokeStyle=traceColors[o.level];c.lineWidth=4;c.stroke()
@@ -1914,6 +1923,7 @@ function updateDesk(){
  let token=++epoch
  surveyMask=null;review=[];modifying=false
  $('reviewLayer').textContent=({quality:'Rescan view · orange signal / pink GPS / hatch spacing',slice:'Depth slice · display filter only',trace:'Dashed suggestions · review before connecting'})[pane]||''
+ sync16()
  if(pane==='compare')compare13(token).catch(()=>{$('strips').textContent='Unable to load comparison.'})
  if(pane==='quality')inspect13(n).then(()=>{if(token===epoch){issueList();draw()}})
  if(pane==='slice')slice13()
@@ -1952,6 +1962,176 @@ function lens13(el,e){
 }
 $('magnify13').onchange=()=>$('lens13').hidden=true
 $('tabs13').firstElementChild.classList.add('active')
+// Match two independent frequency previews at the same station, then seek
+// approximately linear groups supported by spatially separated passes.
+function group16(pts){
+ const runs=[]
+ for(let i=0;i<pts.length;i++){
+  let a=pts[i]
+  for(let j=i+1;j<pts.length;j++){
+   let b=pts[j],len=gap(a.xy,b.xy)
+   if(a.pass===b.pass||len<11||len>65||Math.abs(a.z-b.z)>1.2)continue
+   let u=(b.xy[0]-a.xy[0])/len,v=(b.xy[1]-a.xy[1])/len
+   let rows=[]
+   for(let p of pts){
+    let dx=p.xy[0]-a.xy[0],dy=p.xy[1]-a.xy[1],s=dx*u+dy*v
+    if(s<-.01||s>len+.01)continue
+    let lateral=Math.abs(dx*v-dy*u),dz=Math.abs(p.z-a.z-(b.z-a.z)*s/len)
+    if(lateral>1.05||dz>.9||Math.abs(u*p.dy-v*p.dx)<.58)continue
+    rows.push({s,p,w:Math.min(p.strength,95)/95-.32*lateral-.32*dz})
+   }
+   if(rows.length<4)continue
+   rows.sort((a,b)=>b.w-a.w)
+   let r=[]
+   for(let item of rows)if(!r.some(q=>q.p.pass===item.p.pass||Math.abs(q.s-item.s)<2.25))r.push(item)
+   r.sort((a,b)=>a.s-b.s)
+   if(r.length<4||r.at(-1).s-r[0].s<11||r.some((q,m)=>m&&q.s-r[m-1].s>11))continue
+   const score=r.reduce((sum,q)=>sum+1+q.w,0)
+   runs.push({score,pts:r.map(q=>q.p)})
+  }
+ }
+ let selected=[]
+ for(let r of runs.sort((a,b)=>b.score-a.score)){
+  if(selected.every(s=>r.pts.filter(p=>s.pts.some(q=>gap(q.xy,p.xy)<2)).length<2))selected.push(r)
+  if(selected.length>=10)break
+ }
+ return selected
+}
+
+let results16=[],index16=0,manual16=false,sign16='',busy16=false
+const notes16=seed.fieldReview16
+const signature16=()=>JSON.stringify([live(),rules,fallback,Object.entries(shifts).filter(([k])=>k!=='air'),[...dismissed]])
+const label16=p=>seed.labels?.[p.pass-1]||sw(p.pass)
+function station16(p){
+ let a=pos(p.pass,Math.max(0,p.t-.04)),b=pos(p.pass,Math.min(1,p.t+.04)),g=gap(a,b)||1
+ return {...p,xy:pos(p.pass,p.t),dx:(b[0]-a[0])/g,dy:(b[1]-a[1])/g}
+}
+async function scan16(){
+ if(busy16)return
+ const cap=+$('max16').value,ids=live(),sig=signature16()
+ if(!(cap>0))return alert('Enter a positive depth limit in feet.')
+ busy16=true;$('go16').disabled=true
+ let pts=[],used=0,example=false,unknown=0
+ try{
+ for(let k of ids){
+  if(!gpsInfo(seed,k).fixed)continue
+  $('status16').textContent='Checking '+sw(k)+' …'
+  await delay13()
+  let bands=[]
+  for(let j of [0,1])bands.push(candidates(j,k,await image13(k,j,1)))
+  let flags=await inspect13(k),len=D[k-1][0],here=[]
+  used++
+  for(let p of bands[0]){
+   let xy=pos(k,p.t),r=calibration({pass:k,xy})
+   if(notes16&&!inside16(xy))continue
+   if(!Number.isFinite(r.z200)||!Number.isFinite(r.z900)||!(r.v>0&&r.v<.98358)){unknown++;continue}
+   if(r.method==='Example only')example=true
+   const t=p.ns-r.z200,z=t*r.v/2
+   if(z<=0||z>cap||dismissed.has(p.key))continue
+   const q=bands[1].filter(q=>!dismissed.has(q.key)&&Math.abs(q.t-p.t)*len<=.75&&Math.abs(q.ns-r.z900-t)<=4&&q.ns>r.z900&&(q.ns-r.z900)*r.v/2<=cap).sort((a,b)=>b.score-a.score)[0]
+   if(!q||Math.max(p.score,q.score)<44)continue
+   const bad=flags.filter(f=>{let x=f.j?q.t:p.t;return x>=f.a-.3/len&&x<=f.b+.3/len})
+   if(bad.some(f=>!f.soft))continue
+   if(notes16&&!inside16(pos(k,q.t)))continue
+   if(calibration({pass:k,xy:pos(k,q.t)})!==r)continue
+   let strength=(p.score+q.score)/2*(bad.length?.6:1)
+   if(strength<35)continue
+   here.push(station16({pass:k,t:p.t,ns:p.ns,ns2:q.ns,t2:q.t,z,strength}))
+  }
+  pts.push(...here.sort((a,b)=>b.strength-a.strength).slice(0,14))
+ }
+ if(signature16()!==sig)throw Error('Settings changed. Run the scan again.')
+ if(pts.length>1100)pts=pts.sort((a,b)=>b.strength-a.strength).slice(0,1100)
+ results16=group16(pts);manual16=false;sign16=sig;index16=0
+ $('status16').textContent=used+' of '+ids.length+' active swaths eligible · '+pts.length+' paired candidates · '+results16.length+' runs · ≤ '+cap+' ft'+(example?' · Example velocity, unverified':'')+(unknown?' · Missing calibration skipped':'')+(used?'':' · Reimport with NMEA logs to check GPS')
+ render16();draw()
+ }catch(e){$('status16').textContent='Scan incomplete. '+e.message}
+ finally{busy16=false;$('go16').disabled=false}
+}
+function inside16([x,y]){
+ let v=notes16.boundary,inside=false
+ for(let i=0,j=v.length-1;i<v.length;j=i++){
+  let [a,b]=v[i],[c,d]=v[j]
+  if((b>y)!==(d>y)&&x<a+(c-a)*(y-b)/(d-b))inside=!inside
+ }
+ return inside
+}
+function load16(){
+ if(notes16.lines.some(l=>l.pts.some(p=>!active(p.pass)||total(p.pass).some(Boolean)))||rules.length||fallback.v!==.33||fallback.z200!==0||fallback.z900!==0){
+  $('status16').textContent='Original field review needs the original swaths and calibration. Scan again with the current settings.'
+  return
+ }
+ $('max16').value=7;manual16=true;index16=0;sign16=signature16()
+ results16=notes16.lines.map(l=>({...l,pts:l.pts.map(station16)}))
+ $('status16').textContent=notes16.summary
+ render16();draw()
+}
+function render16(){
+ let out=$('list16');out.replaceChildren();$('hit16').textContent=''
+ if(!results16.length)return
+ const nav=document.createElement('div');nav.className='row compact'
+ results16.forEach((r,i)=>{
+  let b=action13(r.id||'Run '+(i+1),()=>{index16=i;render16();draw();panel('map')})
+  b.classList.toggle('active',index16===i);nav.append(b)
+ })
+ let r=results16[index16],v=r.pts,depths=v.map(p=>p.z)
+ out.append(nav,textEl('strong',r.title||v.length+' crossing stations · '+lengthText(gap(v[0].xy,v.at(-1).xy))+' span'))
+ if(v.length){
+  out.append(textEl('small','200 MHz apex estimates '+Math.min(...depths).toFixed(1)+'–'+Math.max(...depths).toFixed(1)+' ft · Select a profile to inspect both rings.'))
+  let row=document.createElement('div');row.className='row compact'
+  for(let p of v)row.append(action13(label16(p).replace(/^swath/i,'')+' · '+lengthText(p.t*inch13(p.pass),1),()=>{
+   if(+$('time').value<Math.max(p.ns,p.ns2))$('time').value=Math.max(p.ns,p.ns2)>72?'128':'72'
+   visit(p.pass,p.t)
+   $('hit16').textContent=label16(p)+' · 200 MHz '+p.ns+' ns / 900 MHz '+p.ns2+' ns · review only'
+   $('a').scrollIntoView({block:'center'})
+  }))
+  out.append(row)
+ }
+ if(r.note)out.append(textEl('p',r.note))
+}
+function routeMap16(c){
+ if(pane!=='routes'||printing)return
+ function line(v,color,width,dash){
+  c.beginPath();c.setLineDash(dash);c.lineWidth=width;c.strokeStyle=color
+  for(let a of v)c.lineTo(...screenPt(a))
+  c.stroke()
+ }
+ const r=results16[index16]
+ if(!r)return
+ if(notes16)line([...notes16.boundary,notes16.boundary[0]],'#f843c6',3,[7,6])
+ for(let [i,b] of results16.entries()){
+  let selected=i===index16
+  if(!selected&&(!b.pts.length||!r.pts.length))continue
+  let v=b.pts.map(p=>p.xy)
+  if(v.length){
+   line(v,'#142c3b',selected?9:5,[13,6]);line(v,selected?'#ffe75c':'#f5f6ff',selected?5:2,[13,6])
+   if(selected)for(let p of b.pts){
+    let [x,y]=screenPt(p.xy);c.beginPath();c.arc(x,y,p.pass===n?10:7,0,7);c.fillStyle=p.pass===n?'#f84c41':'#ffef7b';c.fill();c.setLineDash([]);c.strokeStyle='#183144';c.lineWidth=3;c.stroke()
+   }
+  }
+ }
+ if(r.plan)for(let v of r.plan){line(v,'#103443',8,[]);line(v,'#ffbc35',5,[12,5])}
+}
+function ring16(c,j,T){
+ if(pane!=='routes')return
+ for(let p of results16[index16]?.pts||[])if(p.pass===n){
+  const t=j?p.t2:p.t,ns=j?p.ns2:p.ns
+  if(ns>T)continue
+  c.save();c.beginPath();c.arc(75+1100*t,34+270*ns/T,15,0,7);c.strokeStyle='#042943';c.lineWidth=6;c.stroke();c.strokeStyle='#fff165';c.lineWidth=3;c.stroke();c.restore()
+ }
+}
+function sync16(){
+ if(results16.length&&signature16()!==sign16){
+  results16=[];render16();$('status16').textContent='Inputs changed. Scan again to refresh.'
+ }
+ if(pane==='routes'){
+  $('reviewLayer').textContent='Unverified review only · yellow = selected, white = other runs'+(manual16?' · magenta = approximate site · amber = rescan':'')
+ }
+}
+$('go16').onclick=scan16
+if(notes16){$('local16').hidden=false;$('local16').onclick=load16}
+else $('status16').textContent='Find repeated crossings without creating picks. Review your depth calibration first.'
+
 
  n=seed.n||1
  for(let [id,v] of Object.entries(seed.settings||{})){if(!['curvesOn','time','gain','mode','depth','smooth'].includes(id))continue;if($(id).type==='checkbox')$(id).checked=v;else $(id).value=v}
@@ -1959,5 +2139,6 @@ $('tabs13').firstElementChild.classList.add('active')
  for(let p of seed.picks||[]){p.utility=kind(p);p.group=cleanName(p.group||"");let pass=p.pass||p.passNo,t=p.t??p.ft/D[pass-1][0];picks.push({...p,t,pass,uid:p.uid||picks.length+1,xy:pos(pass,t)});serial=Math.max(serial,p.seq,p.uid||0,picks.length)}
  for(const p of Object.values(parked).flat())serial=Math.max(serial,p.uid||0,p.seq||0)
  refresh()
+ if(notes16){load16();setPane('routes')}
  })()
  </script>
