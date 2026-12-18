@@ -143,7 +143,7 @@ body.largeMap main aside{max-height:none;position:static}
 <dialog id="lineDialog"><form id="lineForm"><h2 id="dialogTitle">Create line</h2><label>Line name<input id="newName" maxlength="64" required autocomplete="off"></label><strong>Possible utility</strong><div id="types"></div><small id="notice"></small><div class="row" style="justify-content:flex-end"><button type="button" id="deleteLine" style="color:#a02e25;margin-right:auto">Delete line</button><button type="button" id="cancelLine">Cancel</button><button class="active" id="commit">Create line</button></div></form></dialog><main><aside><section><h2>Survey map · north up</h2>
 <div class="row" id="tieBox"><select id="tie" aria-label="Find a survey feature"></select><button id="locateTie">Locate</button><button id="addTie">Select</button></div><div class="row" id="refs"></div><small>◎ GPS · 🟧 Survey feature · ● Pick. Tap a track to open its profile or points in order to draw a line.</small>
 <div class="row compact"><button id="gpsReview">GPS review</button><button id="align">Align</button><label><input type="checkbox" checked id="qcColors"> GPS colors</label><label><input type="checkbox" id="fixedOnly"> RTK only · map tracks</label><label><input type="checkbox" id="showShots" checked> Features</label></div>
-<small id="qKey"><b style="color:#008c75">● Fixed</b> · 🟡 Float · 🟠 Other · 🔴 No fix · <b style="color:#b53996">● Mixed</b> · 🟣 Unverified</small><small id="shiftStatus"></small><button id="stopCapture" hidden></button>
+<div class="row compact" style="flex-wrap:wrap;gap:6px"><button id="airMove" aria-pressed="false">Adjust aerial</button><button id="airZero">Reset aerial</button><small id="airRead"></small></div><small id="qKey"><b style="color:#008c75">● Fixed</b> · 🟡 Float · 🟠 Other · 🔴 No fix · <b style="color:#b53996">● Mixed</b> · 🟣 Unverified</small><small id="shiftStatus"></small><button id="stopCapture" hidden></button>
 
 <div id="mapModes" class="row"><button class="active" data-tool="auto">Auto</button><button data-tool="track">Swaths</button><button data-tool="line">Build line</button></div>
 <small id="trackHint">Swaths mode selects through crowded points. Right-click or tap Finish to save.</small><small id="activeTrack"></small><div id="routeOrder" class="signal"></div>
@@ -772,7 +772,7 @@ function setupAlign(){
  $('capture').disabled=!controls().length
  $('useFocus').disabled=scope()==='air'||!controls().length||focus?.pass!==n
 }
-$('align').onclick=()=>{
+$('align').onclick=()=>{toggleAir(false)
  stopCapture()
  $('destination').replaceChildren(...controls().map((p,i)=>new Option(p.name+' · '+p.type,i)))
  $('destination').value=$('tie').value; $('alignSource').replaceChildren(...live().map(k=>new Option(sw(k),k)));$('alignSource').value=n
@@ -843,10 +843,37 @@ $('imagery').onchange=()=>{$('online').checked=$('aerial').checked=true;map()}
 $('muteTracks').onchange=()=>map()
 $('expandMap').onclick=()=>{if(matchMedia('(max-width:900px)').matches){M.style.maxWidth=M.style.maxWidth?'':'100%';$('expandMap').textContent=M.style.maxWidth?'Normal map':'Larger map'}else $('expandMap').textContent=document.body.classList.toggle('largeMap')?'Normal map':'Larger map'}
 M.onwheel=e=>{e.preventDefault();let r=M.getBoundingClientRect();zoomAt(zoom-Math.sign(e.deltaY)*.5,e.offsetX*680/r.width,e.offsetY*820/r.height)}
-M.onpointerdown=e=>{if(e.button!==0)return;skip=false;drag=[e.clientX,e.clientY,...center];M.setPointerCapture(e.pointerId)}
-M.onpointermove=e=>{if(!drag)return;let dx=e.clientX-drag[0],dy=e.clientY-drag[1];if(!skip&&Math.hypot(dx,dy)<4)return;skip=true;let s=256*2**zoom
+let movingAir=false
+function toggleAir(on){
+ movingAir=on
+ $('airMove').textContent=on?'Done dragging':'Adjust aerial'
+ $('airMove').setAttribute('aria-pressed',String(on))
+ $('airMove').style.background=on?'#ffe599':''
+ $('airMove').style.color=on?'#143542':''
+ if(on){$('aerial').checked=true;$('aerial').dispatchEvent(new Event('change'))}
+ airReadout()
+}
+$('airMove').onclick=()=>toggleAir(!movingAir)
+function airReadout(){
+ let [a,b]=airOffset()
+ $('airRead').textContent=(movingAir?'Drag image · ':'')+((movingAir||a||b)?'E '+a.toFixed(2)+' / N '+b.toFixed(2)+' ft':'')
+}
+
+function airOffset(){return offset('air')}
+$('airZero').onclick=()=>{if(shifts.air){checkpoint();delete shifts.air}toggleAir(false);syncTracks();map()}
+$('airMove').addEventListener('click',()=>{stopCapture();map()})
+let airStart
+M.onpointerdown=e=>{if(e.button!==0)return;if(drag)return;airStart=airOffset();skip=false;drag=[e.clientX,e.clientY,...center];M.setPointerCapture(e.pointerId)}
+M.onpointermove=e=>{if(!drag)return;let dx=e.clientX-drag[0],dy=e.clientY-drag[1];if(!skip&&Math.hypot(dx,dy)<4)return;if(movingAir){
+ if(!skip)checkpoint()
+ skip=true
+ let r=M.getBoundingClientRect(),[u,v]=screenPt(airStart)
+ shifts.air=world([u+dx*680/r.width,v+dy*820/r.height])
+ airReadout();map();return
+ }
+ skip=true;let s=256*2**zoom
  center=[drag[2]-dx*680/M.clientWidth/s,drag[3]-dy*820/M.clientHeight/s];map()}
-M.onpointerup=M.onpointercancel=()=>drag=null
+M.onpointerup=M.onpointercancel=M.onlostpointercapture=()=>{drag=null;if(movingAir)syncTracks()}
 function background(c,sx,sy){
  let online=$('online').checked&&$('aerial').checked,failed=false,pending=false
  let naip=false,source=$('imagery').value,lon=center[0]*360-180,lat=Math.atan(Math.sinh((.5-center[1])*2*Math.PI))*180/Math.PI
@@ -1156,7 +1183,7 @@ function setTool(mode){
  $('trackHint').textContent=mode==='line'?'Pick or tap survey points in order. New radar picks join this draft. Tap tracks between points to switch.':mode==='track'?'Tap any track to inspect it, even under a pick. Orange marks the estimated position.':'Tap a track to inspect it. Tap dots to select. Use Swaths to reach tracks under dots.'
 }
 for(let b of $('mapModes').children)b.onclick=()=>setTool(b.dataset.tool)
-function syncTracks(){
+function syncTracks(){airReadout()
  const omitted=seed.skipped||[]
  $('count').textContent=(D.length-removed.size)+' of '+D.length+' swaths · '+(P.length+shots.length)+' field points'
  $('activeTrack').textContent=sw(n)+(focus?.pass===n?' · '+lengthText(focus.t*D[n-1][0])+' from start (approx.)':'')
@@ -1211,7 +1238,7 @@ function nearby(e){
 }
 $('map').onclick=e=>{
  if(skip){skip=false;return}
- if(capturing)return capturePoint(e)
+ if(movingAir)return; if(capturing)return capturePoint(e)
  const r=M.getBoundingClientRect(),box=$('pickChoices');box.replaceChildren()
  let options=[]
  if(tool!=='track'){
